@@ -71,10 +71,10 @@ export default function Header() {
   const navLinks = [
     { label: "Rooms & Suites", href: "/rooms" },
     { label: "Dining & Bar", href: "/dining" },
-    { label: "Banquets", href: "/meetings-events" },
-    { label: "Special Offers", href: "/booking" },
+    { label: "Banquets & Meetings", href: "/meetings-events" },
+    { label: "Location & Directions", href: "/location" },
     { label: "Gallery", href: "/gallery" },
-    { label: "Location", href: "/location" },
+    { label: "Policies & FAQs", href: "/policies" },
   ];
 
   const handleModalAdultsChange = (val: string) => {
@@ -111,112 +111,146 @@ export default function Header() {
     router.push(`/checkout?${query.toString()}`);
   };
 
+  const isHomePage = pathname === "/";
+  const isTransparent = isHomePage && !isScrolled;
+
   return (
     <>
-      {/* Top Announcement Strip: Heritage Bronze & Warm Stone */}
-      <div className="bg-[#1C1917] border-b border-[#8F6B2A]/30 py-2 px-4 text-center text-[11px] sm:text-xs text-[#FAF8F5] flex items-center justify-center gap-2 sm:gap-3 flex-wrap z-50 relative">
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#8F6B2A]/30 text-[#FAF8F5] font-semibold text-[10px] uppercase tracking-wider border border-[#8F6B2A]/40">
-          <Clock className="w-3 h-3 text-[#B3863E]" />
-          Direct Benefit
-        </span>
-        <span className="font-normal text-[#FAF8F5]/90">
-          Free Early Check-in from <strong className="text-[#B3863E] font-medium">5:00 AM onwards</strong> with zero extra charge!
-        </span>
-        <span className="hidden sm:inline text-white/30">•</span>
-        <span className="hidden sm:inline text-[#FAF8F5]/75">
-          Standard Check-in &amp; Check-out: <strong>12:00 Noon</strong>
-        </span>
-      </div>
-
-      {/* Main Warm Heritage Navigation Bar */}
-      <header
-        className={`sticky top-0 z-50 w-full transition-all duration-300 ${
-          isScrolled
-            ? "bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E7E2D9] shadow-sm py-2.5 sm:py-3"
-            : "bg-[#FAF8F5]/90 backdrop-blur-sm border-b border-[#E7E2D9] py-3 sm:py-4"
+      {/* Navigation Header Wrapper */}
+      <div
+        className={`${
+          isHomePage
+            ? "fixed top-0 left-0 right-0 z-50 transition-all duration-300"
+            : "sticky top-0 z-50 transition-all duration-300"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 lg:gap-8">
-          {/* 1. Left: Brand Logo */}
-          <Link href="/" className="flex items-center group shrink-0" aria-label="Hotel Ambarish Grand Residency Home">
-            <div className="relative h-10 w-40 sm:h-11 sm:w-48 lg:h-12 lg:w-52 transition-transform duration-200 group-hover:scale-[1.01]">
-              <Image
-                src="/images/logo.png"
-                alt="Hotel Ambarish Grand Residency by Divine View"
-                fill
-                className="object-contain object-left"
-                priority
-              />
-            </div>
-          </Link>
-
-          {/* 2. Center: Editorial Navigation Links */}
-          <nav className="hidden lg:flex items-center justify-center space-x-6 xl:space-x-8 flex-1">
-            {navLinks.map((link) => {
-              const isActive =
-                pathname === link.href ||
-                (link.href.includes("corporate") && pathname === "/booking");
-              return (
-                <Link
-                  key={link.label}
-                  href={link.href}
-                  className={`text-[12px] xl:text-[13px] tracking-[0.14em] uppercase font-medium transition-colors duration-150 relative py-1.5 whitespace-nowrap ${
-                    isActive
-                      ? "text-[#8F6B2A] font-semibold"
-                      : "text-[#292524] hover:text-[#8F6B2A]"
-                  }`}
-                >
-                  {link.label}
-                  {isActive && (
-                    <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-[#8F6B2A] rounded-full" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* 3. Right: Contact & Primary Action */}
-          <div className="hidden sm:flex items-center space-x-3 shrink-0">
-            {/* Phone Hotline */}
-            <a
-              href={`tel:${HOTEL_INFO.phoneRaw}`}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold text-[#1C1917] hover:text-[#8F6B2A] hover:bg-[#FAF5EB] border border-[#E7E2D9] transition-all flex items-center whitespace-nowrap"
-              aria-label="Call front desk"
-            >
-              <Phone className="w-3.5 h-3.5 mr-2 text-[#8F6B2A]" />
-              <span>{HOTEL_INFO.phone}</span>
-            </a>
-
-            {/* Primary Book Direct Button */}
-            <Link
-              href="/booking"
-              className="btn-heritage-primary px-5 py-2 rounded-lg text-xs font-semibold tracking-wider whitespace-nowrap"
-            >
-              <span>Book Direct</span>
-              <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
-            </Link>
-          </div>
-
-          {/* Mobile Menu Trigger & Book CTA */}
-          <div className="flex lg:hidden items-center space-x-2.5">
-            {!isBookingOrCheckout && (
-              <button
-                onClick={() => setShowQuickBookModal(true)}
-                className="btn-heritage-primary px-3.5 py-1.5 text-xs font-semibold tracking-wider rounded-lg sm:hidden"
-              >
-                Book
-              </button>
-            )}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-[#1C1917] hover:text-[#8F6B2A] transition-colors rounded-lg bg-[#FAF5EB] border border-[#E7E2D9]"
-              aria-label="Toggle navigation menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5 text-[#8F6B2A]" />}
-            </button>
-          </div>
+        {/* Top Announcement Strip: Concise, Single Direct Benefit */}
+        <div
+          className={`py-2 px-4 text-center text-xs transition-colors duration-300 flex items-center justify-center gap-2 sm:gap-3 flex-wrap ${
+            isTransparent
+              ? "bg-black/40 backdrop-blur-md border-b border-white/10 text-white/90"
+              : "bg-[#24231F] border-b border-[#38352F] text-[#FAF8F5]"
+          }`}
+        >
+          <span className="font-medium">
+            Direct booking benefit: Early check-in from 5:00 AM (subject to availability). Standard check-in: 12:00 PM.
+          </span>
         </div>
-      </header>
+
+        {/* Main Navigation Bar */}
+        <header
+          className={`w-full transition-all duration-300 ${
+            isTransparent
+              ? "bg-gradient-to-b from-black/60 via-black/20 to-transparent border-b border-transparent py-3 sm:py-4"
+              : isScrolled
+              ? "bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E5E0D6] shadow-sm py-2.5 sm:py-3"
+              : "bg-[#F7F5F0]/95 backdrop-blur-sm border-b border-[#E5E0D6] py-3 sm:py-4"
+          }`}
+        >
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 lg:gap-8">
+            {/* 1. Left: Brand Logo */}
+            <Link href="/" className="flex items-center group shrink-0" aria-label="Hotel Ambarish Grand Residency Home">
+              <div
+                className={`relative h-10 w-44 sm:h-11 sm:w-48 lg:h-12 lg:w-52 transition-all duration-200 group-hover:scale-[1.01] ${
+                  isTransparent ? "filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]" : ""
+                }`}
+              >
+                <Image
+                  src="/images/logo.png"
+                  alt="Hotel Ambarish Grand Residency by Divine View"
+                  fill
+                  className="object-contain object-left"
+                  priority
+                />
+              </div>
+            </Link>
+
+            {/* 2. Center: Navigation Links */}
+            <nav className="hidden lg:flex items-center justify-center space-x-6 xl:space-x-8 flex-1">
+              {navLinks.map((link) => {
+                const isActive = pathname === link.href;
+                return (
+                  <Link
+                    key={link.label}
+                    href={link.href}
+                    className={`text-[13px] font-sans font-medium transition-colors duration-150 relative py-1.5 whitespace-nowrap ${
+                      isTransparent
+                        ? isActive
+                          ? "text-[#FFDF80] font-semibold drop-shadow-sm"
+                          : "text-white/90 hover:text-white drop-shadow-sm"
+                        : isActive
+                        ? "text-[#80642F] font-semibold"
+                        : "text-[#24231F] hover:text-[#80642F]"
+                    }`}
+                  >
+                    {link.label}
+                    {isActive && (
+                      <span
+                        className={`absolute -bottom-1 left-0 w-full h-[2px] rounded-full ${
+                          isTransparent ? "bg-[#FFDF80]" : "bg-[#80642F]"
+                        }`}
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* 3. Right: Contact & Primary Action */}
+            <div className="hidden sm:flex items-center space-x-3 shrink-0">
+              {/* Phone Hotline */}
+              <a
+                href={`tel:${HOTEL_INFO.phoneRaw}`}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center whitespace-nowrap ${
+                  isTransparent
+                    ? "text-white hover:text-white bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-sm"
+                    : "text-[#24231F] hover:text-[#80642F] hover:bg-[#FFFFFF] border border-[#E5E0D6]"
+                }`}
+                aria-label="Call front desk"
+              >
+                <Phone className={`w-3.5 h-3.5 mr-2 ${isTransparent ? "text-[#FFDF80]" : "text-[#80642F]"}`} />
+                <span>{HOTEL_INFO.phone}</span>
+              </a>
+
+              {/* Primary Book Direct Button */}
+              <Link
+                href="/booking"
+                className="btn-heritage-primary px-5 py-2 rounded-lg text-xs font-semibold tracking-wider whitespace-nowrap shadow-sm"
+              >
+                <span>Book Direct</span>
+                <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
+              </Link>
+            </div>
+
+            {/* Mobile Menu Trigger & Book CTA */}
+            <div className="flex lg:hidden items-center space-x-2.5">
+              {!isBookingOrCheckout && (
+                <button
+                  onClick={() => setShowQuickBookModal(true)}
+                  className="btn-heritage-primary px-3.5 py-1.5 text-xs font-semibold tracking-wider rounded-lg sm:hidden shadow-sm"
+                >
+                  Book
+                </button>
+              )}
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className={`p-2 transition-colors rounded-lg border ${
+                  isTransparent
+                    ? "text-white bg-white/15 hover:bg-white/25 border-white/25 backdrop-blur-sm"
+                    : "text-[#1C1917] hover:text-[#8F6B2A] bg-[#FAF5EB] border-[#E7E2D9]"
+                }`}
+                aria-label="Toggle navigation menu"
+              >
+                {mobileMenuOpen ? (
+                  <X className="w-5 h-5" />
+                ) : (
+                  <Menu className={`w-5 h-5 ${isTransparent ? "text-white" : "text-[#8F6B2A]"}`} />
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+      </div>
 
       {/* FLOATING ACTION DOCK (Desktop & Tablet) - Hidden on Booking & Checkout pages */}
       {!isBookingOrCheckout && (
@@ -428,9 +462,9 @@ export default function Header() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] bg-[#FAF8F5] flex flex-col justify-between p-6 lg:hidden animate-fade-in text-[#1C1917]">
+        <div className="fixed inset-0 z-[100] bg-[#F7F5F0] flex flex-col justify-between p-6 lg:hidden animate-fade-in text-[#24231F]">
           <div>
-            <div className="flex justify-between items-center pb-5 border-b border-[#E7E2D9]">
+            <div className="flex justify-between items-center pb-5 border-b border-[#E5E0D6]">
               <div className="relative h-11 w-44">
                 <Image
                   src="/images/logo.png"
@@ -441,7 +475,7 @@ export default function Header() {
               </div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2 text-[#1C1917] hover:text-[#8F6B2A] transition-colors rounded-lg bg-[#FAF5EB] border border-[#E7E2D9]"
+                className="p-2 text-[#24231F] hover:text-[#80642F] transition-colors rounded-lg bg-[#FFFFFF] border border-[#E5E0D6]"
                 aria-label="Close menu"
               >
                 <X className="w-5 h-5" />
@@ -456,15 +490,15 @@ export default function Header() {
                     key={link.label}
                     href={link.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`text-lg font-serif tracking-wide py-2 transition-colors flex items-center justify-between border-b border-[#E7E2D9]/50 ${
+                    className={`text-lg font-serif tracking-wide py-2 transition-colors flex items-center justify-between border-b border-[#E5E0D6]/60 ${
                       isActive
-                        ? "text-[#8F6B2A] font-semibold"
-                        : "text-[#1C1917] hover:text-[#8F6B2A]"
+                        ? "text-[#80642F] font-semibold"
+                        : "text-[#24231F] hover:text-[#80642F]"
                     }`}
                   >
                     <span>{link.label}</span>
                     {isActive && (
-                      <span className="w-2 h-2 rounded-full bg-[#8F6B2A]" />
+                      <span className="w-2 h-2 rounded-full bg-[#80642F]" />
                     )}
                   </Link>
                 );
@@ -472,12 +506,12 @@ export default function Header() {
             </nav>
           </div>
 
-          <div className="space-y-3 pt-6 border-t border-[#E7E2D9]">
+          <div className="space-y-3 pt-6 border-t border-[#E5E0D6]">
             <a
               href={`tel:${HOTEL_INFO.phoneRaw}`}
-              className="w-full flex items-center justify-center py-3 text-xs font-semibold uppercase tracking-wider text-[#1C1917] bg-[#FAF5EB] rounded-lg border border-[#E7E2D9]"
+              className="w-full flex items-center justify-center py-3 text-xs font-semibold uppercase tracking-wider text-[#24231F] bg-[#FFFFFF] rounded-lg border border-[#E5E0D6]"
             >
-              <Phone className="w-3.5 h-3.5 mr-2 text-[#8F6B2A]" />
+              <Phone className="w-3.5 h-3.5 mr-2 text-[#80642F]" />
               Call Desk: {HOTEL_INFO.phone}
             </a>
 

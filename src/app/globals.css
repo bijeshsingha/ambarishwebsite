@@ -6,33 +6,31 @@
    Hotel Ambarish Grand Residency — Global CSS
    ============================================= */
 
-/* CSS Custom Properties (Design Tokens: Warm Heritage Hospitality) */
+/* CSS Custom Properties (Design Tokens: Warm Understated Hospitality) */
 :root {
-  --color-canvas: #FAF8F5;
-  --color-canvas-alt: #F4EFE6;
+  --color-canvas: #F7F5F0;
+  --color-canvas-alt: #EFEAE1;
   --color-surface: #FFFFFF;
-  --color-surface-tint: #FAF5EB;
-  --color-espresso: #1C1917;
-  --color-charcoal: #292524;
-  --color-muted: #78716C;
-  --color-bronze: #8F6B2A;
-  --color-bronze-dark: #73541E;
-  --color-bronze-light: #B3863E;
-  --color-stone-border: #E7E2D9;
-  --color-stone-border-light: #F0ECE4;
+  --color-surface-tint: #FAF8F5;
+  --color-charcoal: #24231F;
+  --color-muted: #5C5850;
+  --color-bronze: #80642F;
+  --color-bronze-dark: #664F24;
+  --color-bronze-light: #997A3B;
+  --color-stone-border: #E5E0D6;
+  --color-stone-border-light: #ECE8E0;
 
   /* Legacy tokens mapped gracefully for compatibility */
-  --color-ink: #1C1917;
-  --color-charcoal: #292524;
-  --color-warm-cream: #FAF8F5;
-  --color-warm-cream-alt: #F4EFE6;
-  --color-gold: #8F6B2A;
-  --color-gold-light: #B3863E;
-  --color-gold-dark: #73541E;
-  --color-magenta: #8F6B2A;
-  --color-magenta-dark: #73541E;
-  --color-muted: #78716C;
-  --color-text-body: #292524;
+  --color-espresso: #24231F;
+  --color-ink: #24231F;
+  --color-warm-cream: #F7F5F0;
+  --color-warm-cream-alt: #EFEAE1;
+  --color-gold: #80642F;
+  --color-gold-light: #997A3B;
+  --color-gold-dark: #664F24;
+  --color-magenta: #80642F;
+  --color-magenta-dark: #664F24;
+  --color-text-body: #24231F;
 }
 
 /* Base Reset & Smooth Scrolling */
@@ -114,12 +112,12 @@ body {
    Selection Color
    ============================================= */
 ::selection {
-  background-color: #8F6B2A;
-  color: #FAF8F5;
+  background-color: #80642F;
+  color: #FFFFFF;
 }
 
 /* =============================================
-   Focus Ring
+   Focus Ring (WCAG AA accessible)
    ============================================= */
 :focus-visible {
   outline: 2px solid var(--color-bronze);
@@ -140,76 +138,78 @@ img {
    Custom Component Styles
    ============================================= */
 
-/* Bronze Heritage Divider */
+/* Bronze Accent Divider */
 .divider-gold {
   display: block;
-  width: 40px;
+  width: 36px;
   height: 2px;
   background-color: var(--color-bronze);
   border-radius: 1px;
   margin: 1rem 0;
 }
 
-/* Section Label - Clean Editorial Styling (No AI monospace) */
+/* Section Label - Clean Editorial Styling (No AI monospace or wide letter spacing) */
 .section-label {
   font-size: 11px;
   font-family: var(--font-inter), 'Inter', sans-serif;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-bronze);
 }
 
-/* Heritage Primary Button - Refined Warm Bronze */
+/* Heritage Primary Button - Refined Warm Bronze (Contrasts >= 4.5:1) */
 .btn-heritage-primary,
 .btn-luxury-gold {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: #8F6B2A;
-  color: #FAF8F5;
+  background-color: #80642F;
+  color: #FFFFFF;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border: 1px solid #7B5A20;
-  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.08);
+  border: 1px solid #664F24;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(36, 35, 31, 0.08);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-heritage-primary:hover,
 .btn-luxury-gold:hover {
-  background-color: #73541E;
+  background-color: #664F24;
   color: #FFFFFF;
-  border-color: #5D4316;
-  box-shadow: 0 4px 14px rgba(28, 25, 23, 0.14);
+  border-color: #4D3B1B;
+  box-shadow: 0 3px 8px rgba(36, 35, 31, 0.12);
   transform: translateY(-1px);
 }
 
 .btn-heritage-primary:active,
 .btn-luxury-gold:active {
   transform: translateY(0);
-  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.1);
+  box-shadow: 0 1px 2px rgba(36, 35, 31, 0.08);
 }
 
-/* Heritage Dark Button - Deep Warm Espresso */
+/* Heritage Dark Button - Deep Warm Charcoal */
 .btn-heritage-dark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: #1C1917;
-  color: #FAF8F5;
+  background-color: #24231F;
+  color: #FFFFFF;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border: 1px solid #292524;
-  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.12);
+  border: 1px solid #38352F;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(36, 35, 31, 0.1);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-heritage-dark:hover {
-  background-color: #292524;
+  background-color: #38352F;
   color: #FFFFFF;
-  border-color: #44403C;
+  border-color: #4D4941;
   transform: translateY(-1px);
 }
 
@@ -219,18 +219,19 @@ img {
   align-items: center;
   justify-content: center;
   background-color: transparent;
-  color: #1C1917;
+  color: #24231F;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border: 1.5px solid #8F6B2A;
+  border: 1.5px solid #80642F;
+  border-radius: 8px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-heritage-outline:hover {
-  background-color: #FAF5EB;
-  color: #73541E;
-  border-color: #73541E;
+  background-color: #F7F5F0;
+  color: #664F24;
+  border-color: #664F24;
 }
 
 /* =============================================

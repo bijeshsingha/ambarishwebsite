@@ -2,7 +2,7 @@ import { MetadataRoute } from "next";
 import { ROOMS } from "@/data/rooms";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://hotelambarish.com";
+  const baseUrl = "https://www.ambarishbydivineview.com";
   const now = new Date();
 
   // Static core routes

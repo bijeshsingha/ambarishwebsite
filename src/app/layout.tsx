@@ -22,17 +22,17 @@ const inter = Inter({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#FAF8F5",
+  themeColor: "#F7F5F0",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://hotelambarish.com"),
-  title: "Hotel Ambarish Grand Residency by Divine View | 3-Star Hotel in Paltan Bazaar, Guwahati",
+  metadataBase: new URL("https://www.ambarishbydivineview.com"),
+  title: "Hotel Ambarish Grand Residency by Divine View | Hotel in Paltan Bazaar, Guwahati",
   description:
-    "Official website of Hotel Ambarish Grand Residency by Divine View, Paltan Bazaar, Guwahati. 250m from Guwahati Railway Station. Deluxe rooms, executive suites, in-house dining, banquet halls, and secure direct booking.",
+    "Official website of Hotel Ambarish Grand Residency by Divine View, Paltan Bazaar, Guwahati. 250m from Guwahati Railway Station. Deluxe rooms, executive suites, in-house dining, banquet facilities, and secure direct booking.",
   keywords: [
     "Hotel Ambarish Grand Residency by Divine View",
     "Hotel Ambarish Grand Residency",
@@ -45,12 +45,12 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Hotel Ambarish Grand Residency by Divine View" }],
   alternates: {
-    canonical: "https://hotelambarish.com",
+    canonical: "https://www.ambarishbydivineview.com",
   },
   openGraph: {
     title: "Hotel Ambarish Grand Residency by Divine View | Guwahati",
-    description: "Comfortable Guwahati stays, made simple. Best rate guarantee with instant direct booking.",
-    url: "https://hotelambarish.com",
+    description: "Comfortable rooms, in-house dining, and a convenient stay near Guwahati Railway Station. Best rate guarantee with instant direct booking.",
+    url: "https://www.ambarishbydivineview.com",
     siteName: "Hotel Ambarish Grand Residency by Divine View",
     images: [
       {
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Hotel Ambarish Grand Residency by Divine View | Guwahati",
-    description: "Comfortable Guwahati stays, made simple. Best rate guarantee with instant direct booking.",
+    description: "Comfortable rooms, in-house dining, and a convenient stay near Guwahati Railway Station. Best rate guarantee with instant direct booking.",
     images: ["/images/polished/hotel-exterior.webp"],
   },
   icons: {
@@ -85,15 +85,16 @@ export default function RootLayout({
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Hotel",
+    "@id": "https://www.ambarishbydivineview.com/#hotel",
     name: HOTEL_INFO.name,
-    description: "3-Star Business & Transit Hotel in Paltan Bazaar, Guwahati.",
+    description: "3-Star Business & Transit Hotel in Paltan Bazaar, Guwahati. 250m from Guwahati Railway Station.",
     starRating: {
       "@type": "Rating",
       ratingValue: "3",
     },
     telephone: HOTEL_INFO.phoneRaw,
     email: HOTEL_INFO.email,
-    url: "https://hotelambarish.com",
+    url: "https://www.ambarishbydivineview.com",
     address: {
       "@type": "PostalAddress",
       streetAddress: HOTEL_INFO.address.street,
@@ -148,7 +149,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="font-sans min-h-screen flex flex-col justify-between bg-[#0C0B0B] text-[#F5EBDD] selection:bg-[#B4872F] selection:text-white">
+      <body className="font-sans min-h-screen flex flex-col justify-between bg-[#F7F5F0] text-[#24231F] selection:bg-[#80642F] selection:text-white antialiased">
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />

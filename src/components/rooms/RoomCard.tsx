@@ -3,16 +3,15 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Users, Maximize2, BedDouble, Wind, Wifi, Tv } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Users, Maximize2, BedDouble } from "lucide-react";
 import { RoomCategory } from "@/data/rooms";
 import { formatCurrencyINR } from "@/lib/formatters";
 
 interface RoomCardProps {
   room: RoomCategory;
-  featured?: boolean;
 }
 
-export default function RoomCard({ room, featured = false }: RoomCardProps) {
+export default function RoomCard({ room }: RoomCardProps) {
   const [currentImgIndex, setCurrentImgIndex] = useState(0);
 
   const nextImage = (e: React.MouseEvent) => {
@@ -27,180 +26,41 @@ export default function RoomCard({ room, featured = false }: RoomCardProps) {
     setCurrentImgIndex((prev) => (prev - 1 + room.images.length) % room.images.length);
   };
 
-  if (featured) {
-    // Wide Editorial Layout for the Lead Room
-    return (
-      <div className="w-full group bg-[#FFFFFF] rounded-2xl border border-[#E7E2D9] hover:border-[#8F6B2A] p-6 sm:p-8 transition-all duration-300 shadow-sm hover:shadow-md grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Large Image Showcase (7 Cols) */}
-        <div className="lg:col-span-7 relative aspect-[16/10] sm:aspect-[16/9] overflow-hidden rounded-xl bg-[#F4EFE6]">
-          <Link href={`/rooms/${room.slug}`} className="block w-full h-full relative">
-            <Image
-              src={room.images[currentImgIndex] || room.coverImage}
-              alt={`${room.name} - Hotel Ambarish Grand Residency`}
-              fill
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-              sizes="(max-width: 1024px) 100vw, 60vw"
-            />
-          </Link>
-
-          {/* Category Tag */}
-          <div className="absolute top-4 left-4 pointer-events-none">
-            <span className="text-[10px] font-sans tracking-widest uppercase text-[#1C1917] bg-[#FFFFFF]/95 backdrop-blur-md px-3 py-1.5 rounded-md border border-[#E7E2D9] shadow-sm font-semibold">
-              Most Requested • {room.categoryCode}
-            </span>
-          </div>
-
-          {/* Carousel Arrows */}
-          {room.images.length > 1 && (
-            <div className="absolute bottom-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-              <button
-                onClick={prevImage}
-                aria-label="Previous photo"
-                className="p-2 rounded-lg bg-white/90 text-[#1C1917] hover:bg-white transition-colors shadow-md backdrop-blur-sm"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={nextImage}
-                aria-label="Next photo"
-                className="p-2 rounded-lg bg-white/90 text-[#1C1917] hover:bg-white transition-colors shadow-md backdrop-blur-sm"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Image Dots */}
-          <div className="absolute bottom-4 left-4 flex space-x-1.5 pointer-events-none">
-            {room.images.map((_, i) => (
-              <span
-                key={i}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === currentImgIndex ? "bg-[#8F6B2A] w-5" : "bg-white/60 w-1.5"
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Room Information (5 Cols) */}
-        <div className="lg:col-span-5 space-y-6 flex flex-col justify-between h-full">
-          <div className="space-y-4">
-            <div>
-              <span className="text-[11px] uppercase tracking-wider text-[#8F6B2A] font-semibold block mb-1">
-                Prime Accommodation
-              </span>
-              <h3 className="font-serif text-3xl sm:text-4xl font-medium text-[#1C1917] group-hover:text-[#8F6B2A] transition-colors">
-                <Link href={`/rooms/${room.slug}`}>{room.name}</Link>
-              </h3>
-            </div>
-
-            <p className="text-xs sm:text-sm text-[#44403C] font-normal leading-relaxed">
-              {room.shortDescription || room.description}
-            </p>
-
-            {/* Room Specs Bar */}
-            <div className="grid grid-cols-3 gap-2 py-3 border-t border-b border-[#E7E2D9]">
-              <div className="flex items-center space-x-2 text-xs text-[#78716C]">
-                <Users className="w-4 h-4 text-[#8F6B2A] shrink-0" />
-                <span>Max {room.capacity.maxGuests}</span>
-              </div>
-              <div className="flex items-center space-x-2 text-xs text-[#78716C]">
-                <Maximize2 className="w-4 h-4 text-[#8F6B2A] shrink-0" />
-                <span>{room.sizeSqFt} sq.ft</span>
-              </div>
-              <div className="flex items-center space-x-2 text-xs text-[#78716C]">
-                <BedDouble className="w-4 h-4 text-[#8F6B2A] shrink-0" />
-                <span className="truncate">{room.bedType.split(" or ")[0]}</span>
-              </div>
-            </div>
-
-            {/* Inclusions */}
-            <div className="flex flex-wrap gap-2 text-[11px] text-[#44403C]">
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#FAF5EB] border border-[#E7E2D9]">
-                <Wind className="w-3 h-3 text-[#8F6B2A] mr-1.5" />
-                Split AC
-              </span>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#FAF5EB] border border-[#E7E2D9]">
-                <Wifi className="w-3 h-3 text-[#8F6B2A] mr-1.5" />
-                High-Speed Wi-Fi
-              </span>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#FAF5EB] border border-[#E7E2D9]">
-                <Tv className="w-3 h-3 text-[#8F6B2A] mr-1.5" />
-                Smart LED TV
-              </span>
-            </div>
-          </div>
-
-          {/* Pricing & CTA */}
-          <div className="pt-2 flex items-center justify-between">
-            <div>
-              <span className="text-[10px] font-sans uppercase tracking-wider text-[#78716C] block">
-                Direct Rate from
-              </span>
-              <span className="font-serif text-2xl sm:text-3xl font-semibold text-[#8F6B2A]">
-                {formatCurrencyINR(room.basePrice)}
-                <span className="text-xs font-sans font-normal text-[#78716C]"> / night</span>
-              </span>
-            </div>
-
-            <div className="flex items-center space-x-3">
-              <Link
-                href={`/rooms/${room.slug}`}
-                className="hidden sm:inline-flex items-center text-xs font-semibold uppercase tracking-wider text-[#1C1917] hover:text-[#8F6B2A] transition-colors"
-              >
-                <span>Details</span>
-                <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
-              </Link>
-              <Link
-                href={`/booking?room=${room.slug}`}
-                className="btn-heritage-primary px-6 py-2.5 text-xs font-semibold tracking-wider rounded-lg whitespace-nowrap"
-              >
-                Book Direct
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Standard 2-Column Card Layout
   return (
-    <div className="h-full group bg-[#FFFFFF] rounded-2xl border border-[#E7E2D9] hover:border-[#8F6B2A] p-5 sm:p-6 transition-all duration-300 shadow-sm hover:shadow-md flex flex-col justify-between space-y-5">
-      {/* Image Showcase */}
-      <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-[#F4EFE6]">
-        <Link href={`/rooms/${room.slug}`} className="block w-full h-full relative">
+    <div className="h-full group bg-[#FFFFFF] rounded-xl border border-[#E5E0D6] hover:border-[#80642F] p-4 sm:p-5 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-4">
+      {/* Consistent 16:10 Photo Ratio */}
+      <div className="relative w-full aspect-[16/10] overflow-hidden rounded-lg bg-[#F7F5F0]">
+        <Link href={`/rooms/${room.slug}`} className="block w-full h-full relative" aria-label={`View details for ${room.name}`}>
           <Image
             src={room.images[currentImgIndex] || room.coverImage}
-            alt={`${room.name} - Hotel Ambarish Grand Residency`}
+            alt={`${room.name} at Hotel Ambarish Grand Residency Paltan Bazaar`}
             fill
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-            sizes="(max-width: 768px) 100vw, 50vw"
+            className="object-cover transition-transform duration-500 ease-out group-hover:scale-102"
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           />
         </Link>
 
-        {/* Category Badge */}
-        <div className="absolute top-3.5 left-3.5 pointer-events-none">
-          <span className="text-[10px] font-sans tracking-widest uppercase text-[#1C1917] bg-[#FFFFFF]/95 backdrop-blur-md px-3 py-1 rounded-md border border-[#E7E2D9] shadow-sm font-semibold">
+        {/* Category Code Label */}
+        <div className="absolute top-3 left-3 pointer-events-none">
+          <span className="text-[10px] font-sans tracking-wider uppercase text-[#24231F] bg-[#FFFFFF]/95 backdrop-blur-sm px-2.5 py-1 rounded border border-[#E5E0D6] font-semibold">
             {room.categoryCode}
           </span>
         </div>
 
         {/* Carousel Arrows */}
         {room.images.length > 1 && (
-          <div className="absolute bottom-3.5 right-3.5 flex space-x-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+          <div className="absolute bottom-3 right-3 flex space-x-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
             <button
               onClick={prevImage}
               aria-label="Previous photo"
-              className="p-1.5 rounded-lg bg-white/90 text-[#1C1917] hover:bg-white transition-colors shadow-md"
+              className="p-1.5 rounded bg-white/90 text-[#24231F] hover:bg-white transition-colors shadow-xs"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={nextImage}
               aria-label="Next photo"
-              className="p-1.5 rounded-lg bg-white/90 text-[#1C1917] hover:bg-white transition-colors shadow-md"
+              className="p-1.5 rounded bg-white/90 text-[#24231F] hover:bg-white transition-colors shadow-xs"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -208,52 +68,66 @@ export default function RoomCard({ room, featured = false }: RoomCardProps) {
         )}
 
         {/* Indicator dots */}
-        <div className="absolute bottom-3.5 left-3.5 flex space-x-1 pointer-events-none">
-          {room.images.map((_, i) => (
-            <span
-              key={i}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === currentImgIndex ? "bg-[#8F6B2A] w-4" : "bg-white/60 w-1.5"
-              }`}
-            />
-          ))}
-        </div>
+        {room.images.length > 1 && (
+          <div className="absolute bottom-3 left-3 flex space-x-1 pointer-events-none">
+            {room.images.map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  i === currentImgIndex ? "bg-[#80642F] w-4" : "bg-white/70 w-1.5"
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Content */}
-      <div className="space-y-4 flex-1 flex flex-col justify-between">
-        <div>
-          <div className="flex items-start justify-between gap-4">
+      {/* Room Information & Essential Specs */}
+      <div className="space-y-3 flex-1 flex flex-col justify-between">
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="font-serif text-2xl sm:text-3xl font-medium text-[#1C1917] group-hover:text-[#8F6B2A] transition-colors">
+              <h3 className="font-serif text-xl sm:text-2xl font-medium text-[#24231F] group-hover:text-[#80642F] transition-colors">
                 <Link href={`/rooms/${room.slug}`}>{room.name}</Link>
               </h3>
-              <p className="text-[11px] uppercase tracking-wider text-[#78716C] font-sans mt-1">
-                {room.capacity.maxGuests} Guests • {room.sizeSqFt} sq.ft • {room.bedType}
-              </p>
             </div>
-
             <div className="text-right shrink-0">
-              <span className="text-[10px] font-sans uppercase tracking-wider text-[#78716C] block">
+              <span className="text-[10px] font-sans uppercase tracking-wider text-[#5C5850] block">
                 From
               </span>
-              <span className="font-serif text-xl font-semibold text-[#8F6B2A]">
+              <span className="font-serif text-lg sm:text-xl font-semibold text-[#80642F]">
                 {formatCurrencyINR(room.basePrice)}
               </span>
-              <span className="text-[10px] text-[#78716C] block font-sans">/ night</span>
+              <span className="text-[10px] text-[#5C5850] block font-sans">+ 5% GST</span>
             </div>
           </div>
 
-          <p className="text-xs text-[#44403C] font-normal leading-relaxed line-clamp-2 mt-3">
+          {/* Essential Room Specs */}
+          <div className="grid grid-cols-3 gap-2 py-2 border-t border-b border-[#E5E0D6] text-xs text-[#5C5850]">
+            <div className="flex items-center space-x-1.5">
+              <Users className="w-3.5 h-3.5 text-[#80642F] shrink-0" />
+              <span>Max {room.capacity.maxGuests}</span>
+            </div>
+            <div className="flex items-center space-x-1.5">
+              <Maximize2 className="w-3.5 h-3.5 text-[#80642F] shrink-0" />
+              <span>{room.sizeSqFt} sq.ft</span>
+            </div>
+            <div className="flex items-center space-x-1.5 truncate">
+              <BedDouble className="w-3.5 h-3.5 text-[#80642F] shrink-0" />
+              <span className="truncate">{room.bedType.split(" or ")[0]}</span>
+            </div>
+          </div>
+
+          <p className="text-xs sm:text-[13px] text-[#5C5850] font-normal leading-relaxed line-clamp-2">
             {room.shortDescription}
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="pt-4 border-t border-[#E7E2D9] flex items-center justify-between">
+        {/* Clear Action Buttons */}
+        <div className="pt-3 border-t border-[#E5E0D6] flex items-center justify-between gap-2">
           <Link
             href={`/rooms/${room.slug}`}
-            className="text-xs uppercase tracking-[0.14em] text-[#1C1917] hover:text-[#8F6B2A] font-semibold transition-colors flex items-center group/link"
+            className="text-xs uppercase tracking-wider text-[#24231F] hover:text-[#80642F] font-semibold transition-colors flex items-center group/link min-h-[40px]"
           >
             <span>View room</span>
             <ArrowUpRight className="w-3.5 h-3.5 ml-1 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
@@ -261,9 +135,9 @@ export default function RoomCard({ room, featured = false }: RoomCardProps) {
 
           <Link
             href={`/booking?room=${room.slug}`}
-            className="btn-heritage-primary px-5 py-2 text-xs font-semibold tracking-wider rounded-lg whitespace-nowrap"
+            className="btn-heritage-primary px-4 py-2 text-xs font-semibold tracking-wider rounded-lg whitespace-nowrap min-h-[40px]"
           >
-            Book Direct
+            Check availability
           </Link>
         </div>
       </div>

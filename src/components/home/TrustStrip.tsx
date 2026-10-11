@@ -3,60 +3,60 @@
 import React from "react";
 import { Train, ShieldCheck, Utensils, Building2 } from "lucide-react";
 
-const brandPillars = [
+const verifiedBenefits = [
   {
     icon: Train,
-    title: "Prime Transit Hub",
     subtitle: "250m to Railway Station",
+    title: "Prime Transit Location",
     description:
-      "A 3-minute stroll from Guwahati Railway Station's Paltan Bazaar entrance. Immediate access to regional taxis and ASTC bus stand.",
+      "A 3-minute walk from Guwahati Railway Station's Paltan Bazaar entrance, with direct access to taxis and city transit.",
   },
   {
     icon: ShieldCheck,
-    title: "24-Hour Dependability",
-    subtitle: "Continuous Power & Care",
+    subtitle: "24/7 Front Desk",
+    title: "Round-the-Clock Service",
     description:
-      "Free early check-in from 5:00 AM, 24-hour generator backup, 24/7 front desk hospitality, secure covered parking, and daily housekeeping.",
+      "Early check-in from 5:00 AM on direct bookings (subject to availability), 24-hour generator backup, and secure parking.",
   },
   {
     icon: Utensils,
-    title: "The Ambarish Kitchen",
-    subtitle: "Authentic Multi-Cuisine",
+    subtitle: "In-House Dining",
+    title: "The Ambarish Restaurant",
     description:
-      "Freshly prepared breakfast, wholesome North Indian gravies, Chinese wok dishes, and authentic Assamese traditional meals.",
+      "Fresh breakfast, wholesome North Indian gravies, Chinese wok dishes, and authentic Assamese traditional meals.",
   },
   {
     icon: Building2,
-    title: "Banquets & Meetings",
-    subtitle: "Up to 150 Attendees",
+    subtitle: "Events & Banquets",
+    title: "Up to 150 Attendees",
     description:
-      "Full-service air-conditioned conference hall, executive boardroom, high-speed business Wi-Fi, and custom event catering.",
+      "Air-conditioned banquet venue and executive boardroom with sound facilities, Wi-Fi, and custom catering.",
   },
 ];
 
 export default function TrustStrip() {
   return (
-    <section className="bg-[#F4EFE6] border-t border-b border-[#E7E2D9] py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x lg:divide-[#E7E2D9]">
-          {brandPillars.map((pillar) => {
-            const Icon = pillar.icon;
+    <section className="bg-[#FFFFFF] border-b border-[#E5E0D6] py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1200px] mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x lg:divide-[#E5E0D6]">
+          {verifiedBenefits.map((b) => {
+            const Icon = b.icon;
             return (
               <div
-                key={pillar.title}
-                className="lg:px-8 first:pl-0 last:pr-0 space-y-3"
+                key={b.title}
+                className="lg:px-6 first:pl-0 last:pr-0 space-y-2.5"
               >
-                <div className="w-11 h-11 rounded-lg bg-[#FFFFFF] border border-[#E7E2D9] flex items-center justify-center text-[#8F6B2A] mb-4 shadow-sm">
+                <div className="w-10 h-10 rounded-lg bg-[#F7F5F0] border border-[#E5E0D6] flex items-center justify-center text-[#80642F] mb-3 shadow-xs">
                   <Icon className="w-5 h-5" />
                 </div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8F6B2A]">
-                  {pillar.subtitle}
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#80642F]">
+                  {b.subtitle}
                 </p>
-                <h3 className="font-serif text-xl text-[#1C1917] font-medium">
-                  {pillar.title}
+                <h3 className="font-serif text-xl text-[#24231F] font-medium">
+                  {b.title}
                 </h3>
-                <p className="text-xs sm:text-[13px] text-[#44403C] font-normal leading-relaxed">
-                  {pillar.description}
+                <p className="text-sm text-[#5C5850] font-normal leading-relaxed">
+                  {b.description}
                 </p>
               </div>
             );

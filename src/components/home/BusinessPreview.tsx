@@ -3,110 +3,85 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowUpRight, Users, Wifi, Projector, Building } from "lucide-react";
-import CardTilt3D from "@/components/3d/CardTilt3D";
+import { ArrowRight, Users, Projector, Building, Utensils } from "lucide-react";
 
 export default function BusinessPreview() {
   const specs = [
-    { icon: Users, label: "Up to 150 Guests", desc: "Single versatile hall for events & celebrations" },
-    { icon: Projector, label: "AV & Sound on Request", desc: "Projector, screen & mics available on request" },
-    { icon: Building, label: "Flexible Layouts", desc: "Theatre, Classroom, Boardroom & Social setups" },
-    { icon: Wifi, label: "Negotiable Pricing", desc: "Customized tariffs tailored to your requirements" },
+    { icon: Users, label: "Up to 150 Guests", desc: "Spacious air-conditioned venue for seminars and social events" },
+    { icon: Building, label: "Flexible Seating", desc: "Theatre, classroom, boardroom, and banquet configurations" },
+    { icon: Projector, label: "Audio-Visual Support", desc: "Screen, projector, and microphones available on request" },
+    { icon: Utensils, label: "Custom Catering", desc: "In-house buffet catering and tea service tailored to your event" },
   ];
 
   return (
-    <section className="bg-[#F4EFE6] text-[#1C1917] py-20 sm:py-28 px-4 sm:px-6 lg:px-8 border-t border-b border-[#E7E2D9] overflow-hidden">
-      <div className="max-w-7xl mx-auto space-y-14">
+    <section className="bg-[#F7F5F0] text-[#24231F] py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#E5E0D6]">
+      <div className="max-w-[1200px] mx-auto space-y-12">
         {/* Top Header */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="lg:col-span-8 space-y-2.5"
-          >
-            <span className="text-[11px] uppercase tracking-[0.2em] text-[#8F6B2A] font-semibold block">
-              Multi-Purpose Banquet Hall
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end pb-4 border-b border-[#E5E0D6]">
+          <div className="lg:col-span-8 space-y-2.5">
+            <span className="text-[11px] uppercase tracking-wider text-[#80642F] font-semibold block">
+              Meetings &amp; Events
             </span>
 
-            <h2 className="font-serif text-3xl sm:text-5xl font-medium leading-tight text-[#1C1917]">
-              Host Conferences, Seminars &amp; <br />
-              <span className="text-[#8F6B2A] italic">Social Celebrations</span>
+            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium leading-tight text-[#24231F]">
+              Banquet Halls &amp; Meeting Spaces
             </h2>
 
-            <p className="text-[#44403C] text-sm sm:text-base font-normal max-w-2xl leading-relaxed pt-1">
-              A spacious, air-conditioned hall in Paltan Bazaar adaptable to any event, from corporate workshops and boardroom meets to celebratory gatherings. Custom negotiable tariffs and catering options available.
+            <p className="text-[#5C5850] text-sm sm:text-base font-normal max-w-2xl leading-relaxed">
+              Air-conditioned conference halls and executive meeting rooms in Paltan Bazaar, suitable for corporate training sessions, board meetings, and celebratory gatherings.
             </p>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, x: 16 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="lg:col-span-4 lg:text-right"
-          >
+          <div className="lg:col-span-4 lg:text-right">
             <Link
-              href="/meetings-events#rfp-form"
-              className="btn-heritage-primary px-6 py-3.5 text-xs font-semibold tracking-wider rounded-lg inline-flex items-center"
+              href="/meetings-events"
+              className="btn-heritage-primary px-5 py-3 text-xs font-semibold tracking-wider rounded-lg inline-flex items-center"
             >
-              <span>Request Availability &amp; Quote</span>
-              <ArrowUpRight className="w-4 h-4 ml-1.5" />
+              <span>Explore venues &amp; request quote</span>
+              <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
             </Link>
-          </motion.div>
+          </div>
         </div>
 
-        {/* Cinematic Photo & Spec Breakdown Grid */}
+        {/* Photo & Specs Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          {/* Main Banquet Image with 3D Tilt (7 Cols) */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="lg:col-span-7"
-          >
-            <CardTilt3D maxTilt={3}>
-              <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden border border-[#E7E2D9] shadow-xl group bg-[#FFFFFF]">
-                <Image
-                  src="/images/polished/banquet-meeting-in-use.webp"
-                  alt="Corporate seminar in session at Hotel Ambarish Grand Residency banquet hall"
-                  fill
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  sizes="(max-width: 1024px) 100vw, 60vw"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                <div className="absolute bottom-4 left-4">
-                  <span className="text-[10px] font-sans uppercase tracking-widest text-[#FAF8F5] bg-[#1C1917]/85 backdrop-blur-md px-3 py-1 rounded-md border border-white/10 font-semibold">
-                    Grand Residency Banquet Hall in Session
-                  </span>
-                </div>
+          {/* Main Banquet Image (7 Cols) */}
+          <div className="lg:col-span-7">
+            <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-xl overflow-hidden border border-[#E5E0D6] shadow-sm bg-white">
+              <Image
+                src="/images/polished/banquet-meeting-in-use.webp"
+                alt="Corporate conference in session at Hotel Ambarish banquet hall Guwahati"
+                fill
+                sizes="(max-width: 1024px) 100vw, 60vw"
+                className="object-cover"
+              />
+              <div className="absolute bottom-3 left-3">
+                <span className="text-[10px] font-sans uppercase tracking-wider text-[#24231F] bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded border border-[#E5E0D6] font-semibold">
+                  Air-Conditioned Conference Venue
+                </span>
               </div>
-            </CardTilt3D>
-          </motion.div>
+            </div>
+          </div>
 
           {/* 4 Feature Cards (5 Cols) */}
-          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-            {specs.map((s, idx) => {
+          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {specs.map((s) => {
               const Icon = s.icon;
               return (
-                <motion.div
+                <div
                   key={s.label}
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.4, delay: idx * 0.08 }}
-                  className="p-4 sm:p-5 rounded-xl bg-[#FFFFFF] border border-[#E7E2D9] space-y-1.5 hover:border-[#8F6B2A]/40 transition-colors shadow-sm"
+                  className="p-4 rounded-xl bg-white border border-[#E5E0D6] shadow-xs space-y-1.5"
                 >
-                  <div className="w-9 h-9 rounded-lg bg-[#FAF5EB] flex items-center justify-center text-[#8F6B2A] border border-[#E7E2D9]">
-                    <Icon className="w-4.5 h-4.5" />
+                  <div className="w-8 h-8 rounded-lg bg-[#F7F5F0] border border-[#E5E0D6] flex items-center justify-center text-[#80642F]">
+                    <Icon className="w-4 h-4" />
                   </div>
-                  <h4 className="font-serif text-base sm:text-lg text-[#1C1917] font-medium">{s.label}</h4>
-                  <p className="text-xs text-[#44403C] font-normal leading-relaxed">{s.desc}</p>
-                </motion.div>
+                  <h3 className="font-serif text-base text-[#24231F] font-medium leading-snug pt-1">
+                    {s.label}
+                  </h3>
+                  <p className="text-xs text-[#5C5850] font-normal leading-relaxed">
+                    {s.desc}
+                  </p>
+                </div>
               );
             })}
           </div>

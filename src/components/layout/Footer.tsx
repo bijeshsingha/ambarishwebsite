@@ -6,8 +6,8 @@ import { HOTEL_INFO } from "@/data/hotel-info";
 
 export default function Footer() {
   return (
-    <footer className="bg-[#191614] text-[#FAF8F5] border-t border-[#8F6B2A]/25">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-28 sm:py-20">
+    <footer className="bg-[#24231F] text-[#F7F5F0] border-t border-[#38352F]">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-28 sm:py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-8">
           {/* Col 1: Logo & Statement (5 Cols) */}
           <div className="lg:col-span-5 space-y-6">
@@ -20,11 +20,11 @@ export default function Footer() {
                 className="object-contain object-left"
               />
             </div>
-            <p className="text-xs sm:text-sm text-[#FAF8F5]/75 font-light leading-relaxed max-w-sm">
-              A 3-star business and transit hotel in Paltan Bazaar, Guwahati. Direct booking confidence, authentic Assamese hospitality, and 250m railway station access.
+            <p className="text-xs sm:text-sm text-[#F7F5F0]/80 font-normal leading-relaxed max-w-sm">
+              A 3-star business and transit hotel in Paltan Bazaar, Guwahati. 250m from Guwahati Railway Station with comfortable AC rooms, in-house dining, and direct booking benefits.
             </p>
-            <div className="text-[11px] text-[#B3863E] tracking-wider uppercase font-semibold">
-              3-Star Approved Property • Paltan Bazaar, Guwahati
+            <div className="text-[11px] text-[#997A3B] tracking-wider uppercase font-semibold">
+              Paltan Bazaar • Guwahati, Assam
             </div>
 
             {/* Social Media Links */}

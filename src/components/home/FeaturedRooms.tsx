@@ -2,65 +2,45 @@
 
 import React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ROOMS } from "@/data/rooms";
 import RoomCard from "@/components/rooms/RoomCard";
 
 export default function FeaturedRooms() {
-  const rooms = ROOMS.filter((r) => r.slug !== "suite-room");
-
   return (
-    <section className="bg-[#FAF8F5] py-20 sm:py-28 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-14">
+    <section className="bg-[#F7F5F0] py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1200px] mx-auto space-y-10 sm:space-y-12">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-4 border-b border-[#E7E2D9]">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="space-y-2.5"
-          >
-            <span className="text-[11px] font-sans uppercase tracking-[0.2em] text-[#8F6B2A] font-semibold">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#E5E0D6]">
+          <div className="space-y-2">
+            <span className="text-[11px] font-sans uppercase tracking-wider text-[#80642F] font-semibold">
               Accommodations
             </span>
-            <h2 className="font-serif text-3xl sm:text-5xl font-medium text-[#1C1917] leading-tight">
-              Curated Guest Rooms
+            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-[#24231F] leading-tight">
+              Rooms &amp; Suites
             </h2>
-            <p className="text-[#44403C] text-sm sm:text-base font-normal max-w-xl leading-relaxed">
-              Every room is crafted for quiet comfort, featuring split air-conditioning, high-pressure hot geysers, high-speed Wi-Fi, and plush bedding.
+            <p className="text-[#5C5850] text-sm sm:text-base font-normal max-w-xl leading-relaxed">
+              Air-conditioned rooms in Paltan Bazaar featuring high-pressure hot water, fast Wi-Fi, workspace desks, and daily housekeeping.
             </p>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, x: 16 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-          >
+          <div>
             <Link
               href="/rooms"
-              className="group inline-flex items-center space-x-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1917] hover:text-[#8F6B2A] transition-colors"
+              className="inline-flex items-center space-x-1.5 text-xs font-semibold uppercase tracking-wider text-[#24231F] hover:text-[#80642F] transition-colors"
             >
               <span>View all room details</span>
-              <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ArrowRight className="w-4 h-4" />
             </Link>
-          </motion.div>
+          </div>
         </div>
 
-        {/* 2-Column Grid for Double Deluxe Room & Executive King Room */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {rooms.map((room, i) => (
-            <motion.div
-              key={room.id}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-40px" }}
-              transition={{ duration: 0.5, delay: i * 0.12 }}
-            >
-              <RoomCard room={room} featured={false} />
-            </motion.div>
+        {/* 3-Column Responsive Grid covering Deluxe, Executive & Suite */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+          {ROOMS.map((room) => (
+            <div key={room.id} className="h-full">
+              <RoomCard room={room} />
+            </div>
           ))}
         </div>
       </div>

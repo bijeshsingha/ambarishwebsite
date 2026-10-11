@@ -57,6 +57,43 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: "hotelambarish.com",
+          },
+        ],
+        destination: "https://www.ambarishbydivineview.com/:path*",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: "www.hotelambarish.com",
+          },
+        ],
+        destination: "https://www.ambarishbydivineview.com/:path*",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: "ambarishbydivineview.com",
+          },
+        ],
+        destination: "https://www.ambarishbydivineview.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

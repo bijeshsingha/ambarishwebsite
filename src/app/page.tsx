@@ -2,41 +2,37 @@ import React from "react";
 import HeroSection from "@/components/home/HeroSection";
 import TrustStrip from "@/components/home/TrustStrip";
 import FeaturedRooms from "@/components/home/FeaturedRooms";
-import SuiteSpotlight from "@/components/home/SuiteSpotlight";
 import DiningPreview from "@/components/home/DiningPreview";
 import BusinessPreview from "@/components/home/BusinessPreview";
 import LocationPreview from "@/components/home/LocationPreview";
-import GalleryProof from "@/components/home/GalleryProof";
+import HomeFAQ from "@/components/home/HomeFAQ";
 import ClosingCTA from "@/components/home/ClosingCTA";
 
 export default function HomePage() {
   return (
-    <div className="flex flex-col">
-      {/* 1 & 2: Utility Header + Hero with Booking Bar */}
+    <div className="flex flex-col bg-[#F7F5F0]">
+      {/* 1. Hero and booking form */}
       <HeroSection />
 
-      {/* 3: Trust Strip */}
+      {/* 2. Compact row of verified benefits */}
       <TrustStrip />
 
-      {/* 4: Rooms Preview */}
+      {/* 3. Rooms and suites */}
       <FeaturedRooms />
 
-      {/* 5: Suite Feature */}
-      <SuiteSpotlight />
-
-      {/* 6: Dining Preview */}
+      {/* 4. Dining */}
       <DiningPreview />
 
-      {/* 7: Business Ready */}
+      {/* 5. Meetings and celebrations */}
       <BusinessPreview />
 
-      {/* 8: Location & Transit */}
+      {/* 6. Location and directions */}
       <LocationPreview />
 
-      {/* 9: Gallery / Proof */}
-      <GalleryProof />
+      {/* 7. Short FAQs */}
+      <HomeFAQ />
 
-      {/* 10: Closing CTA */}
+      {/* 8. Final booking action */}
       <ClosingCTA />
     </div>
   );

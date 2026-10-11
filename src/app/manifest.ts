@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "3-Star Business & Transit Hotel in Paltan Bazaar, Guwahati. Direct booking & best rate guarantee.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0C0B0B",
-    theme_color: "#0C0B0B",
+    background_color: "#F7F5F0",
+    theme_color: "#F7F5F0",
     icons: [
       {
         src: "/images/logo.png",
