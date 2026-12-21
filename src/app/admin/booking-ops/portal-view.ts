@@ -1,5 +1,6 @@
 import { formatCurrencyINR } from "@/lib/formatters";
 import { categories, h, htmlResponse } from "@/lib/standalone-booking";
+import type { AllocationDraft, InventoryAllocation, RoomSettingsDraft, WebsiteRoom } from "@/lib/website-room-catalog";
 import { portalStyles } from "./portal-styles";
 
 const portalPath = "/admin/booking-ops";
@@ -9,15 +10,18 @@ const fullDate = new Intl.DateTimeFormat("en-IN", {
 });
 
 type BookingRow = Record<string, unknown>;
-export type InventoryAllocation = { date: string; room: string; capacity: number; confirmed: number };
-export type AllocationDraft = { room: string; day: string; last: string; capacity: string };
+export type PortalTab = "inventory" | "rooms" | "reservations";
 
 type Dashboard = {
   today: string;
+  tab: PortalTab;
   inventory: InventoryAllocation[];
+  legacyInventory: InventoryAllocation[];
+  roomTypes: WebsiteRoom[];
   webReservations: BookingRow[];
   requests: BookingRow[];
   draft?: AllocationDraft;
+  roomDraft?: RoomSettingsDraft;
   message?: string;
   status: number;
 };
@@ -131,15 +135,15 @@ function standaloneRequest(booking: BookingRow) {
   </article>`;
 }
 
-function allocationForm(today: string, draft?: AllocationDraft) {
-  const options = categories.map((room) => `<option value="${h(room.id)}"${room.id === draft?.room ? " selected" : ""}>${h(room.name)}</option>`).join("");
+function allocationForm(today: string, roomTypes: WebsiteRoom[], draft?: AllocationDraft) {
+  const options = roomTypes.map((room) => `<option value="${h(room.id)}"${room.id === draft?.room ? " selected" : ""}>${h(room.name)} · ${room.physicalRooms} rooms</option>`).join("");
   return `<section id="allocation" class="panel" aria-labelledby="allocation-title">
     <div class="panel-heading"><h2 id="allocation-title">Set allocation</h2><p>Choose a room category and one or more nights.</p></div>
     <form class="allocation-form" method="post" action="${portalPath}">
-      <input type="hidden" name="kind" value="capacity">
+      <input type="hidden" name="kind" value="room_allocation">
       <div class="field">
         <label for="room">Room category</label>
-        <select id="room" name="room" required>${options}</select>
+        <select id="room" name="room" required><option value="" disabled${draft?.room ? "" : " selected"}>Choose a room type</option>${options}</select>
       </div>
       <div class="form-grid">
         <div class="field"><label for="day">First night</label><input id="day" name="day" type="date" min="${h(today)}" value="${h(draft?.day || today)}" required></div>
@@ -147,9 +151,9 @@ function allocationForm(today: string, draft?: AllocationDraft) {
       </div>
       <div class="field">
         <label for="capacity">Rooms allocated per night</label>
-        <input id="capacity" name="capacity" type="number" min="0" max="35" step="1" inputmode="numeric" value="${h(draft?.capacity)}" aria-describedby="allocation-help" required>
+        <input id="capacity" name="capacity" type="number" min="0" step="1" inputmode="numeric" value="${h(draft?.capacity)}" aria-describedby="allocation-help" required>
       </div>
-      <p id="allocation-help" class="hint allocation-hint">Include rooms already confirmed through the website. Account for walk-ins and other booking channels before setting the total.</p>
+      <p id="allocation-help" class="hint allocation-hint">Enter the total for the website, including its confirmed rooms. Account for walk-ins, other channels, and earlier grouped bookings.</p>
       <button class="button" type="submit">Save allocation</button>
     </form>
   </section>`;
@@ -158,7 +162,7 @@ function allocationForm(today: string, draft?: AllocationDraft) {
 function inventoryTable(inventory: InventoryAllocation[]) {
   const rows = inventory.map((allocation) => {
     const open = Math.max(0, allocation.capacity - allocation.confirmed);
-    const room = roomName(allocation.room);
+    const room = allocation.roomName;
     const editQuery = new URLSearchParams({ room: allocation.room, day: allocation.date });
     return `<tr>
       <td class="inventory-date"><time datetime="${h(allocation.date)}">${h(dateLabel(allocation.date))}</time></td>
@@ -179,34 +183,79 @@ function inventoryTable(inventory: InventoryAllocation[]) {
         <thead><tr><th scope="col">Date</th><th scope="col">Room category</th><th scope="col" class="numeric">Allocated</th><th scope="col" class="numeric">Confirmed</th><th scope="col" class="numeric">Open</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-    </div>` : '<p class="empty-state">No upcoming allocations. Add a room category and night using the allocation form.</p>'}
+    </div>` : '<p class="empty-state">No allocations by room type yet. Select a room type and dates to set the number of rooms for the website.</p>'}
   </section>`;
 }
 
-export function bookingDashboard({ today, inventory, webReservations, requests, draft, message, status }: Dashboard) {
+function legacyAllocations(inventory: InventoryAllocation[]) {
+  if (!inventory.length) return "";
+  const rows = inventory.map((allocation) => `<tr>
+    <td>${h(dateLabel(allocation.date))}</td><td>${h(allocation.roomName)}</td><td class="numeric">${allocation.capacity}</td>
+  </tr>`).join("");
+  return `<details class="panel legacy-panel">
+    <summary>Previous group allocations (${inventory.length})</summary>
+    <p class="hint legacy-help">Use these totals as a reference when choosing allocations for individual room types.</p>
+    <div class="table-scroll legacy-scroll" role="region" tabindex="0" aria-label="Previous group allocations"><table class="legacy-table">
+      <thead><tr><th scope="col">Date</th><th scope="col">Previous group</th><th scope="col" class="numeric">Allocated</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </details>`;
+}
+
+function roomSettings(rooms: WebsiteRoom[], draft?: RoomSettingsDraft) {
+  const blocks = rooms.map((room) => {
+    const values = draft?.room === room.id ? draft : {
+      price: (room.nightlyRatePaise / 100).toFixed(2),
+      extraPax: (room.extraPaxPaise / 100).toFixed(2),
+      maxGuests: String(room.maxGuests),
+    };
+    const id = h(room.id);
+    return `<section class="panel settings-card" aria-labelledby="title-${id}">
+      <header class="panel-heading"><h2 id="title-${id}">${h(room.name)}</h2>
+        <p>${room.physicalRooms} physical room${room.physicalRooms === 1 ? "" : "s"} · ${room.includedGuests} guests included</p></header>
+      <form action="${portalPath}?tab=rooms" method="post" class="settings-form">
+        <input type="hidden" name="kind" value="room_settings">
+        <input type="hidden" name="room" value="${id}">
+        <div class="settings-fields">
+          <div class="field"><label for="price-${id}">Nightly price (₹)</label>
+            <input id="price-${id}" name="price" type="number" min="0.01" step="0.01" inputmode="decimal" value="${h(values.price)}" required></div>
+          <div class="field"><label for="extra-${id}">Extra guest (₹)</label>
+            <input id="extra-${id}" name="extraPax" type="number" min="0" step="0.01" inputmode="decimal" value="${h(values.extraPax)}" required></div>
+          <div class="field"><label for="guests-${id}">Max guests per room</label>
+            <input id="guests-${id}" name="maxGuests" type="number" min="1" step="1" inputmode="numeric" value="${h(values.maxGuests)}" required></div>
+        </div>
+        <button class="button" type="submit">Save room settings</button>
+      </form>
+    </section>`;
+  }).join("");
+  return `<p class="settings-help">Rates are per night, before tax. The extra guest charge applies to each person above the included occupancy, up to the room’s guest limit.</p>
+    <div class="settings-grid">${blocks}</div>`;
+}
+
+export function bookingDashboard({ today, tab, inventory, legacyInventory, roomTypes, webReservations, requests, draft, roomDraft, message, status }: Dashboard) {
   const error = status >= 400;
-  const navigation = `<nav class="portal-nav" aria-label="Booking operations">
-    <a href="#allocation">Set allocation</a><a href="#inventory">Inventory</a><a href="#reservations">Reservations</a>
-    ${requests.length ? '<a href="#requests">Requests</a>' : ""}
-  </nav>`;
+  const labels = { inventory: "Website allocations", rooms: "Room settings", reservations: "Reservations" };
+  const navigation = `<nav class="portal-nav" aria-label="Booking operations">${Object.entries(labels).map(([value, label]) =>
+    `<a href="${portalPath}?tab=${value}"${tab === value ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
+  const inventorySection = `<div class="workspace-grid">${allocationForm(today, roomTypes, draft)}${inventoryTable(inventory)}</div>${legacyAllocations(legacyInventory)}`;
+  const reservations = `<section id="reservations" aria-labelledby="reservations-title">
+    <header class="section-heading"><h2 id="reservations-title">Website reservations</h2></header>
+    ${webReservations.length ? `<div class="reservation-grid">${webReservations.map(webReservation).join("")}</div>` : '<p class="panel empty-state">No website reservations yet.</p>'}
+  </section>
+  ${requests.length ? `<section id="requests" class="booking-section" aria-labelledby="requests-title">
+    <header class="section-heading"><h2 id="requests-title">Reservation requests</h2></header>
+    <div class="reservation-grid">${requests.map(standaloneRequest).join("")}</div>
+  </section>` : ""}`;
 
   return htmlResponse("Booking Operations", portalStyles, `
     <a class="skip-link" href="#main">Skip to booking operations</a>
     ${masthead(navigation)}
     <main id="main" class="page-shell">
       <header class="page-heading">
-        <div><h1>Booking Operations</h1><p>Manage website room allocations and review guest reservations.</p></div>
+        <div><h1>${labels[tab]}</h1><p>${tab === "inventory" ? "Set how many rooms the website can offer each night." : tab === "rooms" ? "Set website rates and guest limits by room type." : "Review and manage direct website reservations."}</p></div>
         <div class="hotel-date">Hotel date <time datetime="${h(today)}">${h(dateLabel(today, fullDate))}</time></div>
       </header>
       ${message ? `<p class="notice${error ? " notice-error" : ""}" role="${error ? "alert" : "status"}">${h(message)}</p>` : ""}
-      <div class="workspace-grid">${allocationForm(today, draft)}${inventoryTable(inventory)}</div>
-      <section id="reservations" class="booking-section" aria-labelledby="reservations-title">
-        <header class="section-heading"><h2 id="reservations-title">Website reservations</h2></header>
-        ${webReservations.length ? `<div class="reservation-grid">${webReservations.map(webReservation).join("")}</div>` : '<p class="panel empty-state">No website reservations yet.</p>'}
-      </section>
-      ${requests.length ? `<section id="requests" class="booking-section" aria-labelledby="requests-title">
-        <header class="section-heading"><h2 id="requests-title">Reservation requests</h2></header>
-        <div class="reservation-grid">${requests.map(standaloneRequest).join("")}</div>
-      </section>` : ""}
+      ${tab === "inventory" ? inventorySection : tab === "rooms" ? roomSettings(roomTypes, roomDraft) : reservations}
     </main>`, status, { allowLocalImages: true });
 }

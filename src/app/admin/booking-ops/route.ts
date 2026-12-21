@@ -1,12 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { categories, sameOrigin, boundedForm } from "@/lib/standalone-booking";
+import { sameOrigin, boundedForm } from "@/lib/standalone-booking";
 import {
   BookingProblem,
   indiaToday,
   lockInventory,
-  nightsBetween,
   setStatus,
-  setCapacity,
 } from "@/lib/standalone-booking-core";
 import {
   getCategoryNeonAvailability,
@@ -17,7 +15,11 @@ import {
 } from "@/lib/booking-store";
 import { sendGuestCancelledBookingEmail, sendGuestConfirmedVoucherEmail } from "@/lib/email";
 import { calculateNights } from "@/lib/formatters";
-import { bookingDashboard, portalMessage, roomName, type AllocationDraft, type InventoryAllocation } from "./portal-view";
+import {
+  getRoomAllocations, getWebsiteRooms, saveRoomAllocation, saveRoomSettings,
+  type AllocationDraft, type InventoryAllocation, type RoomSettingsDraft,
+} from "@/lib/website-room-catalog";
+import { bookingDashboard, portalMessage, roomName, type PortalTab } from "./portal-view";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -56,90 +58,54 @@ function gate(r: Request) {
 }
 
 type ViewOptions = {
+  tab?: PortalTab;
   message?: string;
   status?: number;
   selection?: { room: string; day: string };
   draft?: AllocationDraft;
+  roomDraft?: RoomSettingsDraft;
 };
 
-async function view({ message, status = 200, selection, draft }: ViewOptions = {}) {
+async function view({ tab = "inventory", message, status = 200, selection, draft, roomDraft }: ViewOptions = {}) {
   try {
     const today = indiaToday();
-    const [bookings, webReservations, inventory] = await withNeonTx(async (c) => {
-      const standaloneRows = (
-        await c.query(
+    return await withNeonTx(async (c) => {
+      const dashboard = {
+        today, tab, message, status, draft, roomDraft,
+        roomTypes: [] as Awaited<ReturnType<typeof getWebsiteRooms>>,
+        inventory: [] as InventoryAllocation[],
+        legacyInventory: [] as InventoryAllocation[],
+        webReservations: [] as Record<string, unknown>[],
+        requests: [] as Record<string, unknown>[],
+      };
+
+      if (tab === "reservations") {
+        dashboard.requests = (await c.query(
           "SELECT reference,guest_name,phone,room_type,check_in::text,check_out::text,room_count,nightly_rate,status FROM amb_web_requests ORDER BY (status='pending') DESC, created_at DESC LIMIT 100"
-        )
-      ).rows;
-
-      const resRows = (
-        await c.query(
-          `SELECT r.id, r.booking_reference, r.status, r.check_in::text AS check_in, r.check_out::text AS check_out,
-                  r.guest_name, r.guest_email, r.guest_phone, r.payment_method, r.payment_id,
-                  r.financial_snapshot_json, r.booked_rooms_json, r.created_at
-           FROM amb_reservations r
-           ORDER BY (r.status='PENDING_CONFIRMATION') DESC, r.created_at DESC
-           LIMIT 100`
-        )
-      ).rows;
-
-      const invRows = (
-        await c.query(
-          `SELECT i.stay_date::text, i.room_type, i.web_capacity,
-                  coalesce((SELECT sum(b.room_count) FROM amb_web_requests b
-                    WHERE b.status='confirmed' AND b.room_type=i.room_type
-                      AND b.check_in<=i.stay_date AND b.check_out>i.stay_date),0)::int AS standalone_confirmed
-           FROM amb_web_inventory i
-           WHERE i.stay_date >= $1::date
-           ORDER BY i.stay_date, i.room_type
-           LIMIT 180`,
-          [today]
-        )
-      ).rows;
-
-      const confirmedResRows = (
-        await c.query(
-          `SELECT check_in::text AS check_in, check_out::text AS check_out, booked_rooms_json
-           FROM amb_reservations
-           WHERE status = 'CONFIRMED' AND check_out > $1::date`,
-          [today]
-        )
-      ).rows as Array<{ check_in: string; check_out: string; booked_rooms_json: string }>;
-
-      const invWithOpen: InventoryAllocation[] = invRows.map((inv) => {
-        const day = String(inv.stay_date);
-        let webConfirmed = 0;
-        for (const cr of confirmedResRows) {
-          if (cr.check_in <= day && cr.check_out > day) {
-            try {
-              const items = JSON.parse(cr.booked_rooms_json || "[]");
-              for (const itm of items) {
-                if (roomSlugFromTypeId(itm.roomTypeId || itm.roomSlug) === inv.room_type) {
-                  webConfirmed += Number(itm.quantity || 1);
-                }
-              }
-            } catch {}
-          }
+        )).rows;
+        dashboard.webReservations = (await c.query(`
+          SELECT booking_reference, status, check_in::text, check_out::text, guest_name, guest_email, guest_phone,
+                 payment_method, payment_id, financial_snapshot_json, booked_rooms_json
+          FROM amb_reservations ORDER BY (status='PENDING_CONFIRMATION') DESC, created_at DESC LIMIT 100
+        `)).rows;
+      } else {
+        dashboard.roomTypes = await getWebsiteRooms(c);
+        if (tab === "inventory") {
+          dashboard.inventory = await getRoomAllocations(c, today);
+          const previous = (await c.query(`
+            SELECT stay_date::text, room_type, web_capacity FROM amb_web_inventory
+            WHERE stay_date >= $1::date ORDER BY stay_date, room_type LIMIT 180
+          `, [today])).rows;
+          dashboard.legacyInventory = previous.map((row) => ({
+            date: String(row.stay_date), room: String(row.room_type), roomName: roomName(row.room_type),
+            capacity: Number(row.web_capacity), confirmed: 0,
+          }));
+          const selected = selection && dashboard.inventory.find((row) => row.room === selection.room && row.date === selection.day);
+          if (selected && !draft) dashboard.draft = { room: selected.room, day: selected.date, last: "", capacity: String(selected.capacity) };
         }
-        return {
-          date: day,
-          room: String(inv.room_type),
-          capacity: Number(inv.web_capacity),
-          confirmed: Number(inv.standalone_confirmed || 0) + webConfirmed,
-        };
-      });
-
-      return [standaloneRows, resRows, invWithOpen];
+      }
+      return bookingDashboard(dashboard);
     });
-
-    const selected = selection && inventory.find((row) => row.room === selection.room && row.date === selection.day);
-    const selectedDraft = selected && {
-      room: selected.room,
-      day: selected.date,
-      last: "",
-      capacity: String(selected.capacity),
-    };
-    return bookingDashboard({ today, inventory, webReservations, requests: bookings, draft: draft ?? selectedDraft, message, status });
   } catch (err) {
     console.error("[Ambarish admin] Could not read booking operations:", err instanceof Error ? err.message : err);
     return portalMessage("Booking operations unavailable", "The portal could not load the booking database. Try again in a moment.", 503);
@@ -152,8 +118,12 @@ export async function GET(r: Request) {
   const query = new URL(r.url).searchParams;
   const room = query.get("room");
   const day = query.get("day");
+  const requestedTab = query.get("tab");
+  const tab = requestedTab === "rooms" || requestedTab === "reservations" ? requestedTab : "inventory";
+  const saved = query.get("saved");
   return view({
-    message: query.get("saved") === "allocation" ? "Room allocation saved." : undefined,
+    tab,
+    message: saved === "allocation" ? "Room allocation saved." : saved === "room" ? "Room settings saved." : undefined,
     selection: room && day ? { room, day } : undefined,
   });
 }
@@ -170,65 +140,15 @@ export async function POST(r: Request) {
   }
   const val = (k: string) => f.get(k)?.trim() ?? "";
   const kind = val("kind");
-  const draft = kind === "capacity" ? { room: val("room"), day: val("day"), last: val("last"), capacity: val("capacity") } : undefined;
+  const draft = kind === "room_allocation" ? { room: val("room"), day: val("day"), last: val("last"), capacity: val("capacity") } : undefined;
+  const roomDraft = kind === "room_settings" ? { room: val("room"), price: val("price"), extraPax: val("extraPax"), maxGuests: val("maxGuests") } : undefined;
+  const tab = roomDraft ? "rooms" : draft ? "inventory" : "reservations";
 
   try {
     if (draft) {
-      const { day, room, capacity: raw } = draft;
-      const last = draft.last || day;
-      const cap = Number(raw);
-      const span = day === last ? 0 : nightsBetween(day, last);
-      if (
-        !categories.some((x) => x.id === room) ||
-        !/^[0-9]{1,2}$/.test(raw) ||
-        cap > 35 ||
-        nightsBetween(day, "2999-01-01") < 1 ||
-        day < indiaToday() ||
-        (last !== day && span < 1) ||
-        span > 30 ||
-        nightsBetween(indiaToday(), last) > 365
-      ) {
-        return view({ message: "Check the room allocation and dates.", status: 422, draft });
-      }
-
-      await withNeonTx(async (c) => {
-        await lockInventory(c);
-        const ms = +new Date(day);
-        for (let i = 0; i <= span; i++) {
-          const targetDay = new Date(ms + i * 86400000).toISOString().slice(0, 10);
-          // Account for confirmed web reservations as well as standalone requests
-          const webRows = (
-            await c.query(
-              `SELECT booked_rooms_json FROM amb_reservations
-               WHERE status = 'CONFIRMED' AND check_in <= $1::date AND check_out > $1::date`,
-              [targetDay]
-            )
-          ).rows as Array<{ booked_rooms_json: string }>;
-          let webUsed = 0;
-          for (const row of webRows) {
-            try {
-              for (const itm of JSON.parse(row.booked_rooms_json || "[]")) {
-                if (roomSlugFromTypeId(itm.roomTypeId || itm.roomSlug) === room) {
-                  webUsed += Number(itm.quantity || 1);
-                }
-              }
-            } catch {}
-          }
-          const standaloneUsed = Number(
-            (
-              await c.query(
-                `SELECT coalesce(sum(room_count),0)::int AS n FROM amb_web_requests
-                 WHERE room_type=$1 AND status='confirmed' AND check_in<=$2::date AND check_out>$2::date`,
-                [room, targetDay]
-              )
-            ).rows[0]?.n || 0
-          );
-          if (webUsed + standaloneUsed > cap) {
-            throw new BookingProblem(`Capacity (${cap}) cannot be less than ${webUsed + standaloneUsed} rooms already confirmed on ${targetDay}.`);
-          }
-          await setCapacity(c, room, targetDay, cap);
-        }
-      });
+      await withNeonTx((c) => saveRoomAllocation(c, draft));
+    } else if (roomDraft) {
+      await withNeonTx((c) => saveRoomSettings(c, roomDraft));
     } else if (
       kind === "status" &&
       /^HAGR-W-[0-9A-F]{18}$/.test(val("ref")) &&
@@ -326,21 +246,24 @@ export async function POST(r: Request) {
         }
       }
     } else {
-      return view({ message: "No valid action was selected.", status: 422 });
+      return view({ tab, message: "That form has changed. Open Website allocations and select a room type.", status: 422 });
     }
 
     return new Response(null, {
       status: 303,
       headers: {
-        Location: draft ? "/admin/booking-ops?saved=allocation#main" : "/admin/booking-ops",
+        Location: draft ? "/admin/booking-ops?saved=allocation#main" :
+          roomDraft ? "/admin/booking-ops?tab=rooms&saved=room" : "/admin/booking-ops?tab=reservations",
         "Cache-Control": "no-store",
       },
     });
   } catch (e) {
     return view({
+      tab,
       message: e instanceof BookingProblem ? e.message : "Couldn’t save the change. Try again.",
       status: e instanceof BookingProblem ? 409 : 503,
       draft,
+      roomDraft,
     });
   }
 }

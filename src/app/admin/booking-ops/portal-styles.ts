@@ -40,6 +40,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .portal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .portal-nav a { display: inline-flex; min-height: 44px; align-items: center; padding: 8px 12px; border-radius: 7px; color: #e6edf1; font-size: 14px; font-weight: 600; text-decoration: none; }
 .portal-nav a:hover, .portal-nav a:focus-visible { background: #ffffff17; color: #fff; }
+.portal-nav a[aria-current='page'] { color: #fff; background: #ffffff1d; box-shadow: inset 0 -2px var(--accent); }
 .portal-nav a:focus-visible { outline-color: var(--accent); }
 .page-shell { padding-block: 32px 64px; }
 .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-block: 4px 26px; }
@@ -64,6 +65,19 @@ h1 { font-size: clamp(29px, 4vw, 43px); line-height: 1.12; letter-spacing: -.04e
 .hint { line-height: 1.45; }
 .allocation-hint { margin: 0; padding: 12px 13px; border-radius: 8px; background: var(--wash); }
 .allocation-form .button { width: 100%; }
+.settings-help { margin-bottom: 17px; color: var(--muted); }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.settings-form { display: grid; gap: 15px; padding: 18px 22px 21px; }
+.settings-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.settings-form .button { justify-self: start; }
+.legacy-panel { margin-top: 18px; }
+.legacy-panel summary { padding: 16px 20px; font-weight: 650; cursor: pointer; }
+.legacy-help { margin: 0; padding: 0 20px 12px; }
+.legacy-scroll { max-height: 280px; }
+.legacy-table { width: 100%; border-spacing: 0; font-size: 13px; text-align: left; }
+.legacy-table th, .legacy-table td { padding: 8px 12px; border-top: 1px solid var(--line); }
+.legacy-table th { background: var(--wash); }
+.legacy-table .numeric { text-align: right; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; background: #21485b; color: #fff; font-size: 13px; font-weight: 690; text-decoration: none; cursor: pointer; text-align: center; }
 .button:hover { background: #173747; }
 .button-subtle { background: #fff; color: #21485b; border-color: #bdcbd5; }
@@ -115,6 +129,7 @@ section[id] { scroll-margin-top: 14px; }
   .allocation-form .form-grid { grid-column: 2; grid-row: 1; }
   .allocation-form .allocation-hint { grid-column: 1 / -1; }
   .allocation-form .button { grid-column: 1 / -1; width: fit-content; }
+  .settings-grid { grid-template-columns: 1fr; }
   .table-scroll { max-height: 480px; }
 }
 @media (max-width: 600px) {
@@ -131,6 +146,10 @@ section[id] { scroll-margin-top: 14px; }
   .allocation-form { display: grid; grid-template-columns: 1fr; gap: 13px; }
   .allocation-form .form-grid { grid-column: 1; grid-row: auto; }
   .allocation-form .button { width: 100%; min-height: 44px; }
+  .settings-form { padding: 16px; }
+  .settings-form .button { min-height: 44px; width: 100%; }
+  .settings-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-fields .field:last-child { grid-column: 1 / -1; }
   .table-scroll { max-height: 500px; }
   .inventory-table, .inventory-table tbody { display: block; }
   .inventory-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

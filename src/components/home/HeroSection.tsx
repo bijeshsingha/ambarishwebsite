@@ -92,8 +92,8 @@ export default function HeroSection() {
         </div>
 
         {/* Directional Overlay: Preserves High Text Contrast without washing out the photo */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#1A1816]/90 via-[#1A1816]/60 to-transparent sm:block hidden z-10" />
-        <div className="absolute inset-0 bg-[#1A1816]/65 sm:hidden block z-10" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#15120E]/95 via-[#15120E]/70 to-[#15120E]/10 sm:block hidden z-10" />
+        <div className="absolute inset-0 bg-[#15120E]/75 sm:hidden block z-10" />
 
         {/* Top Scrim: Ensures Transparent Nav Links & Logo Contrast on Any Slide */}
         <div className="absolute top-0 inset-x-0 h-48 bg-gradient-to-b from-black/75 via-black/30 to-transparent pointer-events-none z-10" />
@@ -104,7 +104,7 @@ export default function HeroSection() {
 
       {/* 2. Center Content Block: Left-Aligned Editorial Hierarchy */}
       <div className="relative z-20 max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-28 sm:pt-32 lg:pt-36 pb-6 sm:pb-8 flex-1 flex flex-col justify-center">
-        <div className="hero-copy max-w-xl text-left space-y-4">
+        <div className="hero-copy max-w-2xl text-left space-y-4 sm:space-y-5">
           {/* Verified Location & Transit Label */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#24231F]/80 backdrop-blur-sm border border-white/20 text-xs text-[#E5E0D6] font-medium tracking-wide">
             <MapPin className="w-3.5 h-3.5 text-[#C49B45] shrink-0" />
@@ -112,15 +112,15 @@ export default function HeroSection() {
           </div>
 
           {/* Main Heading & Supporting Line */}
-          <h1 className="font-serif text-[2rem] sm:text-[2.625rem] lg:text-[3.5rem] font-medium text-white leading-[1.12] tracking-tight drop-shadow-sm">
+          <h1 className="font-serif text-[2.375rem] sm:text-[3.25rem] lg:text-[4.125rem] font-semibold text-white leading-[1.08] tracking-tight drop-shadow-sm">
             <span className="block text-balance">Hotel Ambarish Grand Residency</span>{" "}
-            <span className="mt-2 block font-sans text-base font-normal tracking-normal text-[#E5E0D6] sm:text-lg">
+            <span className="mt-3 inline-flex items-center gap-2.5 font-serif text-[1.5rem] font-semibold leading-tight tracking-normal text-[#FFE2A6] before:h-px before:w-6 before:bg-[#E4B96B] sm:text-[2rem] sm:before:w-9">
               by Divine View
             </span>
           </h1>
 
           {/* Concise Description */}
-          <p className="max-w-lg text-base font-normal leading-relaxed text-[#F7F5F0]/90 sm:text-lg">
+          <p className="max-w-lg text-base font-medium leading-relaxed text-[#FFF9EE] sm:text-lg">
             Comfortable rooms, in-house dining, and a convenient stay near Guwahati Railway Station.
           </p>
 
