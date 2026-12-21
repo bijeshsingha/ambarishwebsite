@@ -47,7 +47,7 @@ function masthead(navigation = "") {
   return `<header class="masthead">
     <div class="masthead-inner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">A</span>
+        <img class="brand-mark" src="/images/ambarish-emblem.jpg" alt="" width="885" height="620">
         <div><div class="brand-name">Ambarish</div><div class="brand-property">Grand Residency</div></div>
       </div>
       ${navigation}
@@ -59,7 +59,7 @@ export function portalMessage(title: string, message: string, status: number, he
   return htmlResponse(title, portalStyles, `${masthead()}
     <main class="page-shell"><section class="panel message-shell">
       <h1>${h(title)}</h1>${message ? `<p>${h(message)}</p>` : ""}
-    </section></main>`, status, headers);
+    </section></main>`, status, { headers, allowLocalImages: true });
 }
 
 function statusPill(status: unknown) {
@@ -208,5 +208,5 @@ export function bookingDashboard({ today, inventory, webReservations, requests, 
         <header class="section-heading"><h2 id="requests-title">Reservation requests</h2></header>
         <div class="reservation-grid">${requests.map(standaloneRequest).join("")}</div>
       </section>` : ""}
-    </main>`, status);
+    </main>`, status, { allowLocalImages: true });
 }

@@ -11,14 +11,22 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-8">
           {/* Col 1: Logo & Statement (5 Cols) */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="relative h-32 w-32 sm:h-36 sm:w-36 overflow-hidden rounded-[4px] shadow-md">
+            <div className="flex items-center gap-3 sm:gap-4">
               <Image
-                src="/images/logo-badge.png"
-                alt="Hotel Ambarish Grand Residency by Divine View"
-                fill
-                sizes="(max-width: 640px) 128px, 144px"
-                className="object-contain"
+                src="/images/ambarish-emblem.jpg"
+                alt=""
+                width={885}
+                height={620}
+                sizes="(max-width: 639px) 72px, 88px"
+                className="h-auto w-[72px] shrink-0 rounded-[2px] sm:w-[88px]"
               />
+              <div className="min-w-0">
+                <p className="font-serif text-xl leading-none text-[#F7F5F0] sm:text-2xl">Ambarish</p>
+                <p className="mt-1 text-[10px] font-semibold uppercase leading-snug tracking-[0.15em] text-[#E9C97B]">
+                  Grand Residency
+                </p>
+                <p className="mt-0.5 font-serif text-xs italic text-[#F7F5F0]/80">by Divine View</p>
+              </div>
             </div>
             <p className="text-xs sm:text-sm text-[#F7F5F0]/80 font-normal leading-relaxed max-w-sm">
               A 3-star business and transit hotel in Paltan Bazaar, Guwahati. 250m from Guwahati Railway Station with comfortable AC rooms, in-house dining, and direct booking benefits.

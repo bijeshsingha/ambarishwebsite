@@ -34,7 +34,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .masthead-inner, .page-shell { width: min(1240px, calc(100% - 64px)); margin-inline: auto; }
 .masthead-inner { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 74px; padding-block: 12px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand-mark { display: grid; place-items: center; flex: 0 0 39px; height: 39px; border: 1px solid #ae915f; border-radius: 9px; color: var(--accent); font: 26px/1 Georgia, serif; }
+.brand-mark { display: block; flex: 0 0 auto; width: 56px; height: auto; border-radius: 2px; }
 .brand-name { font: 23px/1.08 Georgia, serif; }
 .brand-property { margin-top: 3px; color: #cad5db; font-size: 11px; letter-spacing: .085em; text-transform: uppercase; }
 .portal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
