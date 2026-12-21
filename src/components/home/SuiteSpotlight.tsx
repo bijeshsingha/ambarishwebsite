@@ -1,154 +1,226 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
-import { ArrowUpRight, Layers, Wind, Tv, Utensils } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { ROOMS } from "@/data/rooms";
 import { formatCurrencyINR } from "@/lib/formatters";
-import CardTilt3D from "@/components/3d/CardTilt3D";
+import styles from "./SuiteSpotlight.module.css";
 
-const SUITE_GALLERY = [
+const suite = ROOMS.find((room) => room.slug === "suite-room");
+
+interface SuiteScene {
+  id: string;
+  index: string;
+  label: string;
+  src: string;
+  alt: string;
+  title: string;
+  description: string;
+  contain?: boolean;
+}
+
+const scenes: SuiteScene[] = [
   {
-    id: "salon",
+    id: "living",
+    index: "01",
+    label: "Living Salon",
     src: "/images/polished/suite-living-wide.webp",
-    title: "Private Living Drawing Salon",
-    tagline: "Expansive drawing room with comfortable sofa seating & pantry kitchenette",
-    badge: "Living Drawing Room",
+    alt: "Presidential Luxury Suite living salon with sofa, armchairs, and coffee table",
+    title: "Dedicated living salon and dining nook",
+    description:
+      "Receive guests, take a call, or share an in-room meal in an independent front salon separated from the sleeping quarters by an interconnecting door.",
   },
   {
     id: "bedroom",
+    index: "02",
+    label: "Master Bedroom",
     src: "/images/polished/suite-bedroom-full.webp",
-    title: "Master King Bedroom",
-    tagline: "Sound-insulated bedroom with bespoke King bed facing 55\" Smart OLED TV",
-    badge: "Master King Bedroom",
+    alt: "Presidential Luxury Suite master bedroom with Grand King bed and wood paneling",
+    title: "Quiet master bedroom with Grand King bed",
+    description:
+      "Tucked behind its own door with a 55-inch 4K Smart TV, dedicated split AC unit, and warm wood paneling for uninterrupted rest.",
   },
   {
     id: "bathroom",
+    index: "03",
+    label: "Ensuite Bath",
     src: "/images/polished/suite-bathroom.webp",
-    title: "Ensuite Marble Bathroom",
-    tagline: "Modern glass shower cabin, continuous hot water geyser & designer vanity",
-    badge: "Ensuite Bathroom",
+    alt: "Presidential Luxury Suite ensuite bathroom with tiled shower area and vanity",
+    title: "Ensuite bathroom with hot water on demand",
+    description:
+      "Equipped with a glass-partitioned shower zone, fresh linen towels, and complimentary bath amenities.",
+  },
+  {
+    id: "floorplan",
+    index: "04",
+    label: "Floor Plan",
+    src: "/images/floorplan-suite.jpg",
+    alt: "Architectural layout floor plan of the 460 sq ft Presidential Luxury Suite",
+    title: "Two-room architectural layout (460 sq ft)",
+    description:
+      "Clear spatial separation between the front guest salon, dining nook, master bedroom, and ensuite bath.",
+    contain: true,
   },
 ];
 
 export default function SuiteSpotlight() {
-  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
-  const suite = ROOMS.find((r) => r.slug === "suite-room");
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start end", "end start"],
-  });
-
-  const parallaxY = useTransform(scrollYProgress, [0, 1], [-12, 12]);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   if (!suite) return null;
 
-  const currentPhoto = SUITE_GALLERY[activePhotoIdx];
+  const activeScene = scenes[activeIndex];
+  const cpPlan = suite.ratePlans.find((plan) => plan.code === "CP");
+
+  const goPrev = () => {
+    setActiveIndex((prev) => (prev === 0 ? scenes.length - 1 : prev - 1));
+  };
+
+  const goNext = () => {
+    setActiveIndex((prev) => (prev === scenes.length - 1 ? 0 : prev + 1));
+  };
 
   return (
     <section
-      ref={containerRef}
-      className="relative bg-[#1F1C1A] text-[#FAF8F5] py-20 sm:py-28 px-4 sm:px-6 lg:px-8 overflow-hidden border-t border-b border-[#3D3733]"
+      id="suite-tour"
+      aria-labelledby="suite-tour-title"
+      className="scroll-mt-20 bg-[#1D1814] px-4 py-16 text-[#F8F2E8] sm:px-6 sm:py-20 lg:px-8 lg:py-24"
     >
-      <div className="max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Left Column: Curated Photo Showcase (7 Cols) */}
+      <div className="mx-auto max-w-[1200px]">
+        {/* Section Header */}
+        <div className="mb-10 grid items-end gap-6 border-b border-white/15 pb-8 lg:grid-cols-[1.4fr_1fr] lg:gap-12">
+          <div className="space-y-3">
+            <span className="block text-[11px] font-sans font-semibold uppercase tracking-[0.18em] text-[#E5C384]">
+              Signature Two-Room Suite
+            </span>
+            <h2
+              id="suite-tour-title"
+              className="text-balance font-serif text-3xl font-medium leading-[1.08] tracking-tight text-[#F8F2E8] sm:text-5xl"
+            >
+              Inside the {suite.name}
+            </h2>
+          </div>
+
+          <div className="space-y-3 lg:justify-self-end lg:max-w-md">
+            <p className="text-sm leading-relaxed text-[#DCD2C6] sm:text-base">
+              {suite.shortDescription}
+            </p>
+            <p className="text-xs font-medium text-[#E5C384]">
+              Direct rate from {formatCurrencyINR(suite.basePrice)}/night (Room Only)
+              {cpPlan ? ` or ${formatCurrencyINR(cpPlan.pricePerNight)}/night with breakfast` : ""}
+            </p>
+          </div>
+        </div>
+
+        {/* Main Interactive Showcase */}
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Left: Interactive Visual Stage */}
           <div className="lg:col-span-7 space-y-4">
-            {/* Main Stage Photo Frame */}
-            <motion.div style={{ y: parallaxY }} className="relative">
-              <CardTilt3D maxTilt={3}>
-                <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-[#282421]">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={currentPhoto.id}
-                      initial={{ opacity: 0, scale: 1.02 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.4, ease: "easeInOut" }}
-                      className="relative w-full h-full"
-                    >
-                      <Image
-                        src={currentPhoto.src}
-                        alt={currentPhoto.title}
-                        fill
-                        className="object-cover"
-                        sizes="(max-width: 1024px) 100vw, 60vw"
-                        priority
-                      />
-                    </motion.div>
-                  </AnimatePresence>
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#1F1C1A]/85 via-transparent to-transparent pointer-events-none" />
-
-                  {/* Price Tariff Badge */}
-                  <div className="absolute top-5 left-5 bg-[#1F1C1A]/90 backdrop-blur-md text-[#FAF8F5] rounded-xl px-4 py-2.5 shadow-xl border border-[#8F6B2A]/40 z-10">
-                    <span className="text-[9px] uppercase tracking-widest font-sans block text-[#B3863E] font-semibold">
-                      Direct Tariff from
-                    </span>
-                    <span className="font-serif text-2xl sm:text-3xl font-medium block text-[#FAF8F5]">
-                      {formatCurrencyINR(suite.basePrice)}
-                    </span>
-                    <span className="text-[10px] text-[#FAF8F5]/70 block">/ night (EP Plan)</span>
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[#2A231D]">
+              {scenes.map((scene, index) => {
+                const isActive = index === activeIndex;
+                return (
+                  <div
+                    key={scene.id}
+                    aria-hidden={!isActive}
+                    className={`${styles.stageFrame} ${
+                      isActive ? styles.stageFrameActive : styles.stageFrameInactive
+                    } ${scene.contain ? "bg-[#FAF8F5] p-3 sm:p-5" : ""}`}
+                  >
+                    <Image
+                      src={scene.src}
+                      alt={scene.alt}
+                      fill
+                      sizes="(min-width: 1024px) 680px, 94vw"
+                      className={
+                        scene.contain
+                          ? "object-contain p-3 sm:p-5"
+                          : `object-cover ${
+                              scene.id === "bathroom" ? "object-[center_53%]" : "object-center"
+                            }`
+                      }
+                      priority={index === 0}
+                    />
                   </div>
+                );
+              })}
 
-                  {/* Active Zone Label */}
-                  <div className="absolute bottom-5 left-5 z-10 max-w-[75%]">
-                    <span className="text-[10px] font-sans uppercase tracking-wider text-[#B3863E] bg-[#1F1C1A]/85 backdrop-blur-md px-3 py-1 rounded-md border border-white/10 inline-block mb-1.5 font-semibold">
-                      {currentPhoto.badge}
-                    </span>
-                    <p className="text-xs text-white/90 font-light drop-shadow line-clamp-1 hidden sm:block">
-                      {currentPhoto.tagline}
-                    </p>
-                  </div>
+              {/* Bottom Caption & Stepper Bar */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-4 bg-gradient-to-t from-[#14100D]/90 via-[#14100D]/45 to-transparent px-4 pb-3.5 pt-12 sm:px-5 sm:pb-4">
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-sans font-semibold uppercase tracking-[0.18em] text-[#E5C384]">
+                    {activeScene.index} / 0{scenes.length} · {activeScene.label}
+                  </span>
+                  <p className="truncate font-serif text-base font-medium text-[#FAF8F5] sm:text-lg">
+                    {activeScene.title}
+                  </p>
                 </div>
-              </CardTilt3D>
-            </motion.div>
 
-            {/* Photo Gallery Thumbnail Switchers */}
-            <div className="grid grid-cols-3 gap-3 pt-1">
-              {SUITE_GALLERY.map((photo, index) => {
-                const isActive = activePhotoIdx === index;
+                <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Previous suite view"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-[#1D1814]/85 text-[#FAF8F5] transition-colors hover:border-[#E5C384] hover:text-[#E5C384] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C384]"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Next suite view"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-[#1D1814]/85 text-[#FAF8F5] transition-colors hover:border-[#E5C384] hover:text-[#E5C384] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C384]"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Thumbnail Strip for Direct Visual Switching */}
+            <div
+              role="group"
+              aria-label="Suite room gallery views"
+              className="grid grid-cols-4 gap-2 sm:gap-3"
+            >
+              {scenes.map((scene, index) => {
+                const isActive = index === activeIndex;
                 return (
                   <button
-                    key={photo.id}
+                    key={scene.id}
                     type="button"
-                    onClick={() => setActivePhotoIdx(index)}
-                    className={`group text-left p-2 sm:p-2.5 rounded-xl border transition-all duration-200 cursor-pointer ${
+                    aria-pressed={isActive}
+                    onClick={() => setActiveIndex(index)}
+                    className={`group relative overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C384] ${
                       isActive
-                        ? "bg-[#282421] border-[#8F6B2A] ring-1 ring-[#8F6B2A]/50 shadow-md"
-                        : "bg-[#1F1C1A] border-[#3D3733] hover:border-[#8F6B2A]/50 hover:bg-[#282421]"
+                        ? "border-[#E5C384] bg-[#2D251E]"
+                        : "border-white/10 bg-[#251E18] hover:border-white/30"
                     }`}
                   >
-                    <div className="relative aspect-[16/10] rounded-lg overflow-hidden mb-2">
+                    <div
+                      className={`relative aspect-[16/10] w-full overflow-hidden ${
+                        scene.contain ? "bg-[#FAF8F5]" : ""
+                      }`}
+                    >
                       <Image
-                        src={photo.src}
-                        alt={photo.badge}
+                        src={scene.src}
+                        alt=""
                         fill
-                        className={`object-cover transition-all duration-500 ${
-                          isActive
-                            ? "brightness-105 scale-100"
-                            : "brightness-75 group-hover:brightness-95 group-hover:scale-105"
-                        }`}
-                        sizes="200px"
+                        sizes="(min-width: 1024px) 160px, 24vw"
+                        className={`${
+                          scene.contain ? "object-contain p-1" : "object-cover"
+                        } transition-transform duration-300 group-hover:scale-[1.03]`}
                       />
                     </div>
-                    <div className="flex items-center space-x-1.5">
+                    <div className="px-2 py-1.5 sm:px-2.5 sm:py-2">
                       <span
-                        className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                          isActive ? "bg-[#8F6B2A]" : "bg-white/20 group-hover:bg-white/40"
-                        }`}
-                      />
-                      <p
-                        className={`text-[11px] sm:text-xs font-medium font-serif truncate transition-colors ${
-                          isActive ? "text-[#FAF8F5]" : "text-[#FAF8F5]/70 group-hover:text-[#FAF8F5]"
+                        className={`block truncate text-[11px] font-medium ${
+                          isActive ? "text-[#F1D59D]" : "text-[#D6CBBE]"
                         }`}
                       >
-                        {photo.badge}
-                      </p>
+                        {scene.label}
+                      </span>
                     </div>
                   </button>
                 );
@@ -156,75 +228,104 @@ export default function SuiteSpotlight() {
             </div>
           </div>
 
-          {/* Right Column: Narrative & Specifications (5 Cols) */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="lg:col-span-5 space-y-7"
-          >
-            <div className="space-y-2.5">
-              <span className="text-[11px] uppercase tracking-[0.2em] text-[#B3863E] font-semibold block">
-                Signature Accommodation
-              </span>
-
-              <h2 className="font-serif text-3xl sm:text-5xl font-medium text-[#FAF8F5] leading-tight">
-                The Presidential <br />
-                <span className="text-[#B3863E] italic">Luxury Suite</span>
-              </h2>
-
-              <p className="text-[#FAF8F5]/80 text-sm sm:text-base font-normal leading-relaxed pt-1">
-                The pinnacle of hospitality at Hotel Ambarish Grand Residency by Divine View. Spanning 460 sq.ft, the suite offers complete architectural separation between an independent living salon with kitchenette pantry, and a quiet master bedroom with ensuite marble bathroom.
-              </p>
+          {/* Right: Interactive Chapter Notes, Verified Specs & Direct Booking */}
+          <div className="lg:col-span-5 flex flex-col justify-between space-y-7">
+            {/* Chapter Selector List */}
+            <div className="divide-y divide-white/10 border-t border-b border-white/10">
+              {scenes.map((scene, index) => {
+                const isActive = index === activeIndex;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setActiveIndex(index)}
+                    className={`w-full text-left py-4 pl-4 pr-2 border-l-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C384] ${
+                      isActive
+                        ? "border-l-[#E5C384] bg-white/[0.04]"
+                        : "border-l-transparent hover:bg-white/[0.02]"
+                    }`}
+                  >
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span
+                        className={`font-serif text-lg sm:text-xl font-medium ${
+                          isActive ? "text-[#FAF8F5]" : "text-[#D6CBBE]"
+                        }`}
+                      >
+                        {scene.label}
+                      </span>
+                      <span
+                        className={`text-xs font-sans font-semibold tabular-nums ${
+                          isActive ? "text-[#E5C384]" : "text-[#A79B8E]"
+                        }`}
+                      >
+                        {scene.index}
+                      </span>
+                    </div>
+                    {isActive && (
+                      <p className="mt-2 text-sm leading-relaxed text-[#DCD2C6]">
+                        {scene.description}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Suite Highlight Grid */}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              <div className="p-3.5 sm:p-4 rounded-xl bg-[#282421] border border-[#3D3733] space-y-1 hover:border-[#8F6B2A]/40 transition-colors">
-                <Layers className="w-5 h-5 text-[#8F6B2A]" />
-                <h4 className="font-serif text-base sm:text-lg text-[#FAF8F5] font-medium">Living &amp; Bedroom</h4>
-                <p className="text-xs text-[#FAF8F5]/65 font-normal">Separated zones with private interconnecting door</p>
+            {/* Verified Specification Ledger */}
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.14em] text-[#A79B8E]">
+                  Floor Area
+                </dt>
+                <dd className="mt-1 font-serif text-lg text-[#FAF8F5]">
+                  {suite.sizeSqFt} sq ft
+                </dd>
               </div>
-
-              <div className="p-3.5 sm:p-4 rounded-xl bg-[#282421] border border-[#3D3733] space-y-1 hover:border-[#8F6B2A]/40 transition-colors">
-                <Wind className="w-5 h-5 text-[#8F6B2A]" />
-                <h4 className="font-serif text-base sm:text-lg text-[#FAF8F5] font-medium">Dual AC Units</h4>
-                <p className="text-xs text-[#FAF8F5]/65 font-normal">Dedicated split ACs in both salon and bedroom</p>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.14em] text-[#A79B8E]">
+                  Climate Control
+                </dt>
+                <dd className="mt-1 font-serif text-lg text-[#FAF8F5]">
+                  {suite.acType}
+                </dd>
               </div>
-
-              <div className="p-3.5 sm:p-4 rounded-xl bg-[#282421] border border-[#3D3733] space-y-1 hover:border-[#8F6B2A]/40 transition-colors">
-                <Utensils className="w-5 h-5 text-[#8F6B2A]" />
-                <h4 className="font-serif text-base sm:text-lg text-[#FAF8F5] font-medium">Pantry Kitchenette</h4>
-                <p className="text-xs text-[#FAF8F5]/65 font-normal">Counter with sink, cooktop &amp; preparation area</p>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.14em] text-[#A79B8E]">
+                  Occupancy
+                </dt>
+                <dd className="mt-1 font-serif text-lg text-[#FAF8F5]">
+                  Up to {suite.capacity.maxGuests} guests
+                </dd>
               </div>
-
-              <div className="p-3.5 sm:p-4 rounded-xl bg-[#282421] border border-[#3D3733] space-y-1 hover:border-[#8F6B2A]/40 transition-colors">
-                <Tv className="w-5 h-5 text-[#8F6B2A]" />
-                <h4 className="font-serif text-base sm:text-lg text-[#FAF8F5] font-medium">55&quot; Smart TV</h4>
-                <p className="text-xs text-[#FAF8F5]/65 font-normal">Wall-mounted OLED facing master King bed</p>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.14em] text-[#A79B8E]">
+                  View
+                </dt>
+                <dd className="mt-1 font-serif text-lg text-[#FAF8F5]">
+                  {suite.view}
+                </dd>
               </div>
-            </div>
+            </dl>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            {/* Primary & Secondary Actions */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href={`/booking?room=${suite.slug}`}
-                className="btn-heritage-primary px-7 py-3 rounded-lg text-xs font-semibold tracking-wider flex items-center space-x-2"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#E5C384] px-6 py-3 text-xs font-sans font-bold uppercase tracking-[0.14em] text-[#1D1814] transition-colors hover:bg-[#F1D59D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C384]"
               >
                 <span>Reserve Presidential Suite</span>
-                <ArrowUpRight className="w-4 h-4 ml-1" />
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
 
               <Link
                 href={`/rooms/${suite.slug}`}
-                className="inline-flex items-center justify-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#FAF8F5] hover:text-[#B3863E] transition-colors"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-white/20 px-5 py-3 text-xs font-sans font-semibold uppercase tracking-[0.12em] text-[#F8F2E8] transition-colors hover:border-[#E5C384] hover:text-[#E5C384] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C384]"
               >
-                <span>View Full Specifications</span>
-                <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
+                <span>Full Specifications</span>
               </Link>
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

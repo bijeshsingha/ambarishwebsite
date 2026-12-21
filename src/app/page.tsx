@@ -2,6 +2,7 @@ import React from "react";
 import HeroSection from "@/components/home/HeroSection";
 import TrustStrip from "@/components/home/TrustStrip";
 import FeaturedRooms from "@/components/home/FeaturedRooms";
+import SuiteSpotlight from "@/components/home/SuiteSpotlight";
 import DiningPreview from "@/components/home/DiningPreview";
 import BusinessPreview from "@/components/home/BusinessPreview";
 import LocationPreview from "@/components/home/LocationPreview";
@@ -19,6 +20,7 @@ export default function HomePage() {
 
       {/* 3. Rooms and suites */}
       <FeaturedRooms />
+      <SuiteSpotlight />
 
       {/* 4. Dining */}
       <DiningPreview />

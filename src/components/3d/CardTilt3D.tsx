@@ -1,81 +1,41 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { useRef, type PointerEvent, type ReactNode } from "react";
 
 interface CardTilt3DProps {
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
+  surfaceClassName?: string;
   maxTilt?: number;
 }
 
-export default function CardTilt3D({
-  children,
-  className = "",
-  maxTilt = 8,
-}: CardTilt3DProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [isHovered, setIsHovered] = useState(false);
+export default function CardTilt3D({ children, className = "", surfaceClassName = "", maxTilt = 4 }: CardTilt3DProps) {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const motionQuery = useRef<MediaQueryList | null>(null);
 
-  // Raw mouse coordinates normalized from -0.5 to 0.5
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || !surfaceRef.current) return;
 
-  // Smooth spring physics for rotation and sheen
-  const springConfig = { damping: 20, stiffness: 260, mass: 0.5 };
-  const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [maxTilt, -maxTilt]), springConfig);
-  const rotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-maxTilt, maxTilt]), springConfig);
+    motionQuery.current ??= window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    if (!motionQuery.current.matches) return;
 
-  const glareX = useTransform(mouseX, [-0.5, 0.5], ["0%", "100%"]);
-  const glareY = useTransform(mouseY, [-0.5, 0.5], ["0%", "100%"]);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    mouseX.set(x);
-    mouseY.set(y);
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    const horizontal = Math.max(-0.5, Math.min(0.5, (event.clientX - left) / width - 0.5));
+    const vertical = Math.max(-0.5, Math.min(0.5, (event.clientY - top) / height - 0.5));
+    surfaceRef.current.style.setProperty("--tilt-x", `${-vertical * maxTilt * 2}deg`);
+    surfaceRef.current.style.setProperty("--tilt-y", `${horizontal * maxTilt * 2}deg`);
   };
 
-  const handleMouseEnter = () => {
-    setIsHovered(true);
-  };
-
-  const handleMouseLeave = () => {
-    setIsHovered(false);
-    mouseX.set(0);
-    mouseY.set(0);
+  const reset = () => {
+    surfaceRef.current?.style.removeProperty("--tilt-x");
+    surfaceRef.current?.style.removeProperty("--tilt-y");
   };
 
   return (
-    <motion.div
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        transformStyle: "preserve-3d",
-        rotateX,
-        rotateY,
-        WebkitFontSmoothing: "subpixel-antialiased",
-        backfaceVisibility: "hidden",
-      }}
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.2 }}
-      className={`relative perspective-1000 ${className}`}
-    >
-      {children}
-
-      {/* Subtle Specular Sheen Effect on Hover */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden transition-opacity duration-300 z-10"
-        style={{
-          opacity: isHovered ? 0.08 : 0,
-          background: `radial-gradient(circle 320px at ${glareX} ${glareY}, rgba(255, 255, 255, 0.4), transparent 70%)`,
-        }}
-      />
-    </motion.div>
+    <div className={`tilt-card ${className}`} onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset}>
+      <div ref={surfaceRef} className={`tilt-card-surface relative h-full ${surfaceClassName}`}>
+        {children}
+      </div>
+    </div>
   );
 }

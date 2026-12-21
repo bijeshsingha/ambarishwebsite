@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Users, Maximize2, BedDouble } from "lucide-react";
+import CardTilt3D from "@/components/3d/CardTilt3D";
 import { RoomCategory } from "@/data/rooms";
 import { formatCurrencyINR } from "@/lib/formatters";
 
@@ -27,7 +28,11 @@ export default function RoomCard({ room }: RoomCardProps) {
   };
 
   return (
-    <div className="h-full group bg-[#FFFFFF] rounded-xl border border-[#E5E0D6] hover:border-[#80642F] p-4 sm:p-5 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col justify-between space-y-4">
+    <CardTilt3D
+      className="h-full"
+      maxTilt={2.5}
+      surfaceClassName="room-card group flex flex-col justify-between space-y-4 rounded-xl border border-[#E5E0D6] bg-white p-4 sm:p-5"
+    >
       {/* Consistent 16:10 Photo Ratio */}
       <div className="relative w-full aspect-[16/10] overflow-hidden rounded-lg bg-[#F7F5F0]">
         <Link href={`/rooms/${room.slug}`} className="block w-full h-full relative" aria-label={`View details for ${room.name}`}>
@@ -35,7 +40,7 @@ export default function RoomCard({ room }: RoomCardProps) {
             src={room.images[currentImgIndex] || room.coverImage}
             alt={`${room.name} at Hotel Ambarish Grand Residency Paltan Bazaar`}
             fill
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-102"
+            className="room-card-photo object-cover"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           />
         </Link>
@@ -49,18 +54,18 @@ export default function RoomCard({ room }: RoomCardProps) {
 
         {/* Carousel Arrows */}
         {room.images.length > 1 && (
-          <div className="absolute bottom-3 right-3 flex space-x-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+          <div className="room-card-photo-controls absolute bottom-3 right-3 flex space-x-1.5">
             <button
               onClick={prevImage}
               aria-label="Previous photo"
-              className="p-1.5 rounded bg-white/90 text-[#24231F] hover:bg-white transition-colors shadow-xs"
+              className="rounded bg-white/90 p-2 text-[#24231F] shadow-sm transition-colors hover:bg-white"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={nextImage}
               aria-label="Next photo"
-              className="p-1.5 rounded bg-white/90 text-[#24231F] hover:bg-white transition-colors shadow-xs"
+              className="rounded bg-white/90 p-2 text-[#24231F] shadow-sm transition-colors hover:bg-white"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -73,7 +78,7 @@ export default function RoomCard({ room }: RoomCardProps) {
             {room.images.map((_, i) => (
               <span
                 key={i}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
+                className={`h-1.5 rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-300 ${
                   i === currentImgIndex ? "bg-[#80642F] w-4" : "bg-white/70 w-1.5"
                 }`}
               />
@@ -130,7 +135,7 @@ export default function RoomCard({ room }: RoomCardProps) {
             className="text-xs uppercase tracking-wider text-[#24231F] hover:text-[#80642F] font-semibold transition-colors flex items-center group/link min-h-[40px]"
           >
             <span>View room</span>
-            <ArrowUpRight className="w-3.5 h-3.5 ml-1 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
+            <ArrowUpRight className="ml-1 h-3.5 w-3.5 motion-safe:transition-transform motion-safe:group-hover/link:-translate-y-0.5 motion-safe:group-hover/link:translate-x-0.5" />
           </Link>
 
           <Link
@@ -141,6 +146,6 @@ export default function RoomCard({ room }: RoomCardProps) {
           </Link>
         </div>
       </div>
-    </div>
+    </CardTilt3D>
   );
 }

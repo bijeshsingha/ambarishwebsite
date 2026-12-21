@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import BrandLogo from "@/components/layout/BrandLogo";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Phone,
@@ -41,20 +41,34 @@ export default function Header() {
   useEffect(() => {
     let ticking = false;
 
+    const syncScroll = () => {
+      const scrollY =
+        window.scrollY ||
+        document.documentElement.scrollTop ||
+        document.body.scrollTop ||
+        0;
+      setIsScrolled(scrollY > 30);
+      setShowScrollDock(scrollY > 260);
+    };
+
     const handleScroll = () => {
       if (!ticking) {
         window.requestAnimationFrame(() => {
-          const scrollY = window.scrollY;
-          setIsScrolled(scrollY > 30);
-          setShowScrollDock(scrollY > 260);
+          syncScroll();
           ticking = false;
         });
         ticking = true;
       }
     };
 
+    // Sync immediately and on next frame so browser scroll-restoration never leaves the header transparent
+    syncScroll();
+    const rafId = window.requestAnimationFrame(syncScroll);
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -147,26 +161,14 @@ export default function Header() {
               : "bg-[#F7F5F0]/95 backdrop-blur-sm border-b border-[#E5E0D6] py-3 sm:py-4"
           }`}
         >
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 lg:gap-8">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 xl:gap-6">
             {/* 1. Left: Brand Logo */}
             <Link href="/" className="flex items-center group shrink-0" aria-label="Hotel Ambarish Grand Residency Home">
-              <div
-                className={`relative h-10 w-44 sm:h-11 sm:w-48 lg:h-12 lg:w-52 transition-all duration-200 group-hover:scale-[1.01] ${
-                  isTransparent ? "filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]" : ""
-                }`}
-              >
-                <Image
-                  src="/images/logo.png"
-                  alt="Hotel Ambarish Grand Residency by Divine View"
-                  fill
-                  className="object-contain object-left"
-                  priority
-                />
-              </div>
+              <BrandLogo variant={isTransparent ? "light" : "dark"} priority />
             </Link>
 
             {/* 2. Center: Navigation Links */}
-            <nav className="hidden lg:flex items-center justify-center space-x-6 xl:space-x-8 flex-1">
+            <nav className="hidden xl:flex items-center justify-center gap-x-4 2xl:gap-x-6 flex-1 min-w-0">
               {navLinks.map((link) => {
                 const isActive = pathname === link.href;
                 return (
@@ -223,7 +225,7 @@ export default function Header() {
             </div>
 
             {/* Mobile Menu Trigger & Book CTA */}
-            <div className="flex lg:hidden items-center space-x-2.5">
+            <div className="flex xl:hidden items-center space-x-2.5">
               {!isBookingOrCheckout && (
                 <button
                   onClick={() => setShowQuickBookModal(true)}
@@ -462,17 +464,10 @@ export default function Header() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] bg-[#F7F5F0] flex flex-col justify-between p-6 lg:hidden animate-fade-in text-[#24231F]">
+        <div className="fixed inset-0 z-[100] bg-[#F7F5F0] flex flex-col justify-between p-6 xl:hidden animate-fade-in text-[#24231F]">
           <div>
             <div className="flex justify-between items-center pb-5 border-b border-[#E5E0D6]">
-              <div className="relative h-11 w-44">
-                <Image
-                  src="/images/logo.png"
-                  alt="Hotel Ambarish Grand Residency by Divine View"
-                  fill
-                  className="object-contain object-left"
-                />
-              </div>
+              <BrandLogo variant="dark" />
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-2 text-[#24231F] hover:text-[#80642F] transition-colors rounded-lg bg-[#FFFFFF] border border-[#E5E0D6]"

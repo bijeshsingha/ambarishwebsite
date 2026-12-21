@@ -4,8 +4,8 @@
 
 export const typographyTokens = {
   fontFamilies: {
-    serif: "var(--font-cormorant), 'Cormorant Garamond', 'Playfair Display', Georgia, serif",
-    sans: "var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif",
+    serif: "var(--font-serif-stack)",
+    sans: "var(--font-sans-stack)",
     mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
   },
   letterSpacing: {

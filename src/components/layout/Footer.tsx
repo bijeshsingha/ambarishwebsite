@@ -11,13 +11,13 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-8">
           {/* Col 1: Logo & Statement (5 Cols) */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="relative h-12 w-52 sm:h-14 sm:w-60">
+            <div className="relative h-32 w-32 sm:h-36 sm:w-36 overflow-hidden rounded-[4px] shadow-md">
               <Image
-                src="/images/logo.png"
+                src="/images/logo-badge.png"
                 alt="Hotel Ambarish Grand Residency by Divine View"
                 fill
-                sizes="(max-width: 640px) 208px, 240px"
-                className="object-contain object-left"
+                sizes="(max-width: 640px) 128px, 144px"
+                className="object-contain"
               />
             </div>
             <p className="text-xs sm:text-sm text-[#F7F5F0]/80 font-normal leading-relaxed max-w-sm">

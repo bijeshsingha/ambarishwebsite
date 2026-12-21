@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, ArrowRight } from "lucide-react";
+import { ArrowRight, MapPin, Pause, Play } from "lucide-react";
 import BookingBar from "@/components/booking/BookingBar";
 
 const HERO_SLIDES = [
@@ -36,62 +36,60 @@ const HERO_SLIDES = [
 
 export default function HeroSection() {
   const [activeSlide, setActiveSlide] = useState(0);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
-    // Respect user's motion preferences
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setIsPlaying(!preference.matches);
 
-    timerRef.current = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 6000);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+    const stopForReducedMotion = (event: MediaQueryListEvent) => {
+      if (event.matches) setIsPlaying(false);
     };
+    preference.addEventListener("change", stopForReducedMotion);
+    return () => preference.removeEventListener("change", stopForReducedMotion);
   }, []);
 
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    const timer = window.setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 8000);
+
+    return () => window.clearInterval(timer);
+  }, [isPlaying]);
+
   const handleSelectSlide = (idx: number) => {
+    setIsPlaying(false);
     setActiveSlide(idx);
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = setInterval(() => {
-        setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
-      }, 6000);
-    }
   };
 
   const scrollToBooking = (e: React.MouseEvent) => {
     e.preventDefault();
     const el = document.getElementById("booking-bar");
     if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
+      el.scrollIntoView({ block: "start" });
     }
   };
 
   return (
-    <section className="relative w-full min-h-screen lg:min-h-[100dvh] flex flex-col justify-between bg-[#1A1816] text-[#F7F5F0] overflow-hidden">
+    <section className="relative w-full min-h-screen lg:min-h-[100dvh] flex flex-col justify-between bg-[#1A1816] text-[#F7F5F0] overflow-clip">
       {/* 1. Full-Height Crossfading Photographic Background */}
-      <div className="absolute inset-0 z-0">
-        {HERO_SLIDES.map((slide, idx) => (
-          <div
-            key={slide.src}
-            className={`absolute inset-0 transition-opacity duration-1200 ease-in-out ${
-              idx === activeSlide ? "opacity-100 z-0" : "opacity-0 pointer-events-none"
-            }`}
-            aria-hidden={idx !== activeSlide}
-          >
-            <Image
-              src={slide.src}
-              alt={slide.alt}
-              fill
-              priority={idx === 0}
-              sizes="100vw"
-              className="object-cover object-center"
-            />
-          </div>
-        ))}
+      <div className="absolute inset-0 z-0 overflow-hidden">
+        <div className="hero-photography absolute inset-0">
+          {HERO_SLIDES.map((slide, idx) => (
+            <div key={slide.src} className="hero-photo absolute inset-0" aria-hidden={idx !== activeSlide}>
+              <Image
+                src={slide.src}
+                alt={slide.alt}
+                fill
+                priority={idx === 0}
+                sizes="100vw"
+                className="object-cover object-center"
+              />
+            </div>
+          ))}
+        </div>
 
         {/* Directional Overlay: Preserves High Text Contrast without washing out the photo */}
         <div className="absolute inset-0 bg-gradient-to-r from-[#1A1816]/90 via-[#1A1816]/60 to-transparent sm:block hidden z-10" />
@@ -106,7 +104,7 @@ export default function HeroSection() {
 
       {/* 2. Center Content Block: Left-Aligned Editorial Hierarchy */}
       <div className="relative z-20 max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-28 sm:pt-32 lg:pt-36 pb-6 sm:pb-8 flex-1 flex flex-col justify-center">
-        <div className="max-w-xl text-left space-y-4">
+        <div className="hero-copy max-w-xl text-left space-y-4">
           {/* Verified Location & Transit Label */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#24231F]/80 backdrop-blur-sm border border-white/20 text-xs text-[#E5E0D6] font-medium tracking-wide">
             <MapPin className="w-3.5 h-3.5 text-[#C49B45] shrink-0" />
@@ -114,15 +112,15 @@ export default function HeroSection() {
           </div>
 
           {/* Main Heading & Supporting Line */}
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-medium text-white leading-[1.15] tracking-tight drop-shadow-sm">
-            Hotel Ambarish Grand Residency
-            <span className="block font-serif text-xl sm:text-2xl lg:text-3xl text-[#E5E0D6] font-normal italic mt-1.5">
+          <h1 className="font-serif text-[2rem] sm:text-[2.625rem] lg:text-[3.5rem] font-medium text-white leading-[1.12] tracking-tight drop-shadow-sm">
+            <span className="block text-balance">Hotel Ambarish Grand Residency</span>{" "}
+            <span className="mt-2 block font-sans text-base font-normal tracking-normal text-[#E5E0D6] sm:text-lg">
               by Divine View
             </span>
           </h1>
 
           {/* Concise Description */}
-          <p className="text-sm sm:text-base text-[#F7F5F0]/90 font-normal leading-relaxed max-w-lg">
+          <p className="max-w-lg text-base font-normal leading-relaxed text-[#F7F5F0]/90 sm:text-lg">
             Comfortable rooms, in-house dining, and a convenient stay near Guwahati Railway Station.
           </p>
 
@@ -137,10 +135,10 @@ export default function HeroSection() {
             </a>
             <Link
               href="/rooms"
-              className="inline-flex items-center px-5 py-3 rounded-lg text-xs font-semibold tracking-wider text-white bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-sm transition-colors"
+              className="group inline-flex items-center px-5 py-3 rounded-lg text-xs font-semibold tracking-wider text-white bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-sm transition-colors"
             >
               <span>Explore rooms</span>
-              <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>
@@ -148,28 +146,31 @@ export default function HeroSection() {
 
       {/* 3. Bottom Hero Area: Photo Caption Indicator & Integrated Booking Bar */}
       <div id="booking-bar" className="relative z-20 max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12 pt-2">
-        {/* Subtle Slide Label & Manual Nav Dots */}
-        <div className="flex items-center justify-between gap-4 mb-3 text-xs">
-          <div className="flex items-center gap-2 bg-black/45 backdrop-blur-md px-3 py-1 rounded-full border border-white/15 text-white/90">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#C49B45] animate-pulse" />
-            <span className="text-[11px] font-medium tracking-wide">
-              {HERO_SLIDES[activeSlide].label}
-            </span>
-          </div>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate rounded-md bg-black/60 px-2.5 py-1 text-xs font-medium text-white" aria-live={isPlaying ? "off" : "polite"}>
+            {HERO_SLIDES[activeSlide].label}
+          </p>
 
-          <div className="flex items-center gap-1.5 bg-black/45 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/15">
+          <div className="flex shrink-0 items-center rounded-md border border-white/20 bg-black/60 px-1 text-white" role="group" aria-label="Hotel photos">
             {HERO_SLIDES.map((slide, idx) => (
               <button
                 key={slide.src}
+                type="button"
                 onClick={() => handleSelectSlide(idx)}
                 aria-label={`View ${slide.label}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  idx === activeSlide
-                    ? "w-5 bg-[#C49B45]"
-                    : "w-1.5 bg-white/40 hover:bg-white/80"
-                }`}
+                aria-current={idx === activeSlide ? "true" : undefined}
+                className="hero-photo-control grid h-8 w-6 place-items-center focus-visible:outline-white focus-visible:outline-offset-[-2px]"
               />
             ))}
+            <button
+              type="button"
+              onClick={() => setIsPlaying((playing) => !playing)}
+              aria-label={isPlaying ? "Pause slideshow" : "Play slideshow"}
+              title={isPlaying ? "Pause slideshow" : "Play slideshow"}
+              className="grid h-8 w-8 place-items-center rounded-r border-l border-white/20 hover:bg-white/10 focus-visible:outline-white focus-visible:outline-offset-[-2px]"
+            >
+              {isPlaying ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+            </button>
           </div>
         </div>
 

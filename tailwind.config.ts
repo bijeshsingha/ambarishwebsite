@@ -34,8 +34,8 @@ const config: Config = {
         "ivory": "#FAF8F5",
       },
       fontFamily: {
-        serif: ["var(--font-cormorant)", "'Cormorant Garamond'", "'Playfair Display'", "Georgia", "serif"],
-        sans: ["var(--font-inter)", "'Inter'", "-apple-system", "BlinkMacSystemFont", "'Segoe UI'", "Roboto", "sans-serif"],
+        serif: ["var(--font-serif-stack)"],
+        sans: ["var(--font-sans-stack)"],
       },
       boxShadow: {
         "nav": "0 10px 30px rgba(12, 11, 11, 0.35)",
