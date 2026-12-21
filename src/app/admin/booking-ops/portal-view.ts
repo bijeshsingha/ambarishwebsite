@@ -4,6 +4,8 @@ import type { AllocationDraft, InventoryAllocation, RoomSettingsDraft, WebsiteRo
 import { portalStyles } from "./portal-styles";
 
 const portalPath = "/admin/booking-ops";
+// Keep the browser's Origin on same-origin form posts for the portal's CSRF check.
+const portalHeaders = { "Referrer-Policy": "same-origin" };
 const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("en-IN", {
   weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
@@ -63,7 +65,7 @@ export function portalMessage(title: string, message: string, status: number, he
   return htmlResponse(title, portalStyles, `${masthead()}
     <main class="page-shell"><section class="panel message-shell">
       <h1>${h(title)}</h1>${message ? `<p>${h(message)}</p>` : ""}
-    </section></main>`, status, { headers, allowLocalImages: true });
+    </section></main>`, status, { headers: { ...portalHeaders, ...headers }, allowLocalImages: true });
 }
 
 function statusPill(status: unknown) {
@@ -257,5 +259,5 @@ export function bookingDashboard({ today, tab, inventory, legacyInventory, roomT
       </header>
       ${message ? `<p class="notice${error ? " notice-error" : ""}" role="${error ? "alert" : "status"}">${h(message)}</p>` : ""}
       ${tab === "inventory" ? inventorySection : tab === "rooms" ? roomSettings(roomTypes, roomDraft) : reservations}
-    </main>`, status, { allowLocalImages: true });
+    </main>`, status, { headers: portalHeaders, allowLocalImages: true });
 }
