@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { categories, h, page, sameOrigin, boundedForm } from "@/lib/standalone-booking";
+import { categories, sameOrigin, boundedForm } from "@/lib/standalone-booking";
 import {
   BookingProblem,
   indiaToday,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/booking-store";
 import { sendGuestCancelledBookingEmail, sendGuestConfirmedVoucherEmail } from "@/lib/email";
 import { calculateNights } from "@/lib/formatters";
+import { bookingDashboard, portalMessage, roomName, type AllocationDraft, type InventoryAllocation } from "./portal-view";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,18 +25,20 @@ export const runtime = "nodejs";
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
 function gate(r: Request) {
-  if (!isPostgresConfigured()) return page("Not found", "", 404);
+  if (!isPostgresConfigured()) return portalMessage("Not found", "", 404);
   const user = process.env.AMBARISH_BOOKING_ADMIN_USER;
   const password = process.env.AMBARISH_BOOKING_ADMIN_PASSWORD;
   const u = new URL(r.url);
   const minLen =
     process.env.NODE_ENV === "development" && ["localhost", "127.0.0.1"].includes(u.hostname) ? 8 : 24;
-  if (!user || !password || password.length < minLen) return page("Admin not configured", "", 503);
+  if (!user || !password || password.length < minLen) {
+    return portalMessage("Admin not configured", "The portal administrator needs to configure staff sign-in for this deployment.", 503);
+  }
   if (
     u.protocol !== "https:" &&
     !(process.env.NODE_ENV !== "production" && ["localhost", "127.0.0.1"].includes(u.hostname))
   ) {
-    return page("HTTPS required", "", 403);
+    return portalMessage("HTTPS required", "Open the portal using its secure website address.", 403);
   }
   const auth = r.headers.get("authorization") ?? "";
   if (
@@ -43,18 +46,23 @@ function gate(r: Request) {
     auth.length > 1024 ||
     !timingSafeEqual(digest(Buffer.from(auth.slice(6), "base64").toString("utf8")), digest(user + ":" + password))
   ) {
-    return page(
+    return portalMessage(
       "Staff sign-in",
-      "<p>Use the booking operations credentials issued to staff.</p>",
+      "Use the booking operations credentials issued to staff.",
       401,
       { "WWW-Authenticate": 'Basic realm="Ambarish Booking Operations", charset="UTF-8"' }
     );
   }
 }
 
-const roomName = (id: unknown) => categories.find((r) => r.id === id)?.name ?? String(id);
+type ViewOptions = {
+  message?: string;
+  status?: number;
+  selection?: { room: string; day: string };
+  draft?: AllocationDraft;
+};
 
-async function view(message = "", status = 200) {
+async function view({ message, status = 200, selection, draft }: ViewOptions = {}) {
   try {
     const today = indiaToday();
     const [bookings, webReservations, inventory] = await withNeonTx(async (c) => {
@@ -98,7 +106,7 @@ async function view(message = "", status = 200) {
         )
       ).rows as Array<{ check_in: string; check_out: string; booked_rooms_json: string }>;
 
-      const invWithOpen = invRows.map((inv) => {
+      const invWithOpen: InventoryAllocation[] = invRows.map((inv) => {
         const day = String(inv.stay_date);
         let webConfirmed = 0;
         for (const cr of confirmedResRows) {
@@ -114,7 +122,9 @@ async function view(message = "", status = 200) {
           }
         }
         return {
-          ...inv,
+          date: day,
+          room: String(inv.room_type),
+          capacity: Number(inv.web_capacity),
           confirmed: Number(inv.standalone_confirmed || 0) + webConfirmed,
         };
       });
@@ -122,121 +132,51 @@ async function view(message = "", status = 200) {
       return [standaloneRows, resRows, invWithOpen];
     });
 
-    const opts = categories.map((i) => `<option value="${h(i.id)}">${h(i.name)}</option>`).join("");
-
-    const webResHtml = webReservations
-      .map((x: any) => {
-        const fin = (() => {
-          try {
-            return JSON.parse(x.financial_snapshot_json || "{}");
-          } catch {
-            return {};
-          }
-        })();
-        const rooms = (() => {
-          try {
-            return JSON.parse(x.booked_rooms_json || "[]")
-              .map((r: any) => `${r.quantity || 1} × ${r.roomName || roomName(r.roomTypeId)} (${r.ratePlanCode || "EP"})`)
-              .join(", ");
-          } catch {
-            return "";
-          }
-        })();
-
-        const actionButtons =
-          x.status === "PENDING_CONFIRMATION"
-            ? `<form method="post"><input type="hidden" name="kind" value="web_status"><input type="hidden" name="ref" value="${h(x.booking_reference)}"><button name="next" value="CONFIRMED">Confirm &amp; Email Voucher</button> <button name="next" value="CANCELLED">Cancel</button></form>`
-            : x.status === "CONFIRMED"
-            ? `<form method="post"><input type="hidden" name="kind" value="web_status"><input type="hidden" name="ref" value="${h(x.booking_reference)}"><button name="next" value="CANCELLED">Cancel Booking</button></form>`
-            : "";
-
-        return `<article class="panel record">
-          <strong>${h(x.booking_reference)} · ${h(x.status)}</strong> · <small>${h(x.payment_method)}${x.payment_id ? ` (${h(x.payment_id)})` : ""}</small>
-          <p>${h(x.guest_name)} · ${h(x.guest_phone)} · ${h(x.guest_email)}<br>
-          ${h(rooms)}<br>
-          ${h(x.check_in)} to ${h(x.check_out)} · Total ₹${h(fin.totalAmount ?? 0)}</p>
-          ${actionButtons}
-        </article>`;
-      })
-      .join("");
-
-    const standaloneHtml = bookings
-      .map((x: any) => {
-        const actions = (x.status === "pending" ? ["confirmed", "declined"] : x.status === "confirmed" ? ["cancelled"] : [])
-          .map(
-            (y) =>
-              `<button name="next" value="${y}">${({ confirmed: "Confirm", declined: "Decline", cancelled: "Cancel" })[y]}</button>`
-          )
-          .join(" ");
-        return `<article class="panel record"><strong>${h(x.reference)} · ${h(x.status)}</strong><p>${h(x.guest_name)} · ${h(x.phone)}<br>${h(roomName(x.room_type))} × ${h(x.room_count)} · ${h(x.check_in)} to ${h(x.check_out)}<br>₹${h(x.nightly_rate)} per room per night, before tax</p>${actions ? `<form method="post"><input type="hidden" name="kind" value="status"><input type="hidden" name="ref" value="${h(x.reference)}">${actions}</form>` : ""}</article>`;
-      })
-      .join("");
-
-    return page(
-      "Booking operations",
-      `${message ? `<p class="notice" role="status">${h(message)}</p>` : ""}
-      <p>Set website room allocations per category and date below. Unset dates show as unavailable on the booking engine. Confirmed Instamojo &amp; Pay-at-Hotel reservations deduct directly from these totals.</p>
-      <h2>Website inventory</h2>
-      <p>Set the total rooms allocated to this website per category and date (inclusive of rooms already confirmed here). Reduce allocation to account for walk-ins or OTAs.</p>
-      <form method="post">
-        <input type="hidden" name="kind" value="capacity">
-        <div class="row">
-          <label>Room category<br><select name="room">${opts}</select></label>
-          <label>First date<br><input name="day" type="date" min="${today}" value="${today}" required></label>
-          <label>Last date, inclusive (optional)<br><input name="last" type="date" min="${today}"></label>
-          <label>Rooms allocated per day<br><input name="capacity" type="number" min="0" max="35" required></label>
-          <button>Save allocation</button>
-        </div>
-      </form>
-      <details open>
-        <summary>Upcoming website allocations (${inventory.length})</summary>
-        <ul>${
-          inventory
-            .map(
-              (x: any) =>
-                `<li>${h(x.stay_date)} · ${h(roomName(x.room_type))}: <strong>${Math.max(0, Number(x.web_capacity) - Number(x.confirmed))} open</strong> of ${h(x.web_capacity)} allocated</li>`
-            )
-            .join("") || "<li>No upcoming allocations set — add dates above so rooms appear available on /booking.</li>"
-        }</ul>
-      </details>
-      <h2>Website Reservations (Instamojo &amp; Pay at Hotel)</h2>
-      ${webResHtml || "<p>No website reservations recorded in Neon yet.</p>"}
-      ${bookings.length > 0 ? `<h2>Standalone Requests</h2>${standaloneHtml}` : ""}`,
-      status
-    );
-  } catch (err: any) {
-    console.error("[Ambarish admin] Could not read booking operations:", err?.message);
-    return page(
-      "Booking operations unavailable",
-      "<p>Please check the Neon database connection until the booking portal is available.</p>",
-      503
-    );
+    const selected = selection && inventory.find((row) => row.room === selection.room && row.date === selection.day);
+    const selectedDraft = selected && {
+      room: selected.room,
+      day: selected.date,
+      last: "",
+      capacity: String(selected.capacity),
+    };
+    return bookingDashboard({ today, inventory, webReservations, requests: bookings, draft: draft ?? selectedDraft, message, status });
+  } catch (err) {
+    console.error("[Ambarish admin] Could not read booking operations:", err instanceof Error ? err.message : err);
+    return portalMessage("Booking operations unavailable", "The portal could not load the booking database. Try again in a moment.", 503);
   }
 }
 
 export async function GET(r: Request) {
-  return gate(r) ?? (await view());
+  const denied = gate(r);
+  if (denied) return denied;
+  const query = new URL(r.url).searchParams;
+  const room = query.get("room");
+  const day = query.get("day");
+  return view({
+    message: query.get("saved") === "allocation" ? "Room allocation saved." : undefined,
+    selection: room && day ? { room, day } : undefined,
+  });
 }
 
 export async function POST(r: Request) {
   const denied = gate(r);
   if (denied) return denied;
-  if (!sameOrigin(r)) return page("Request not accepted", "", 403);
+  if (!sameOrigin(r)) return portalMessage("Request not accepted", "Reload the portal and submit the form again.", 403);
   let f: URLSearchParams;
   try {
     f = await boundedForm(r);
   } catch {
-    return page("Invalid form", "", 400);
+    return portalMessage("Invalid form", "Reload the portal and submit the form again.", 400);
   }
   const val = (k: string) => f.get(k)?.trim() ?? "";
+  const kind = val("kind");
+  const draft = kind === "capacity" ? { room: val("room"), day: val("day"), last: val("last"), capacity: val("capacity") } : undefined;
 
   try {
-    if (val("kind") === "capacity") {
-      const day = val("day");
-      const last = val("last") || day;
-      const raw = val("capacity");
+    if (draft) {
+      const { day, room, capacity: raw } = draft;
+      const last = draft.last || day;
       const cap = Number(raw);
-      const room = val("room");
       const span = day === last ? 0 : nightsBetween(day, last);
       if (
         !categories.some((x) => x.id === room) ||
@@ -248,7 +188,7 @@ export async function POST(r: Request) {
         span > 30 ||
         nightsBetween(indiaToday(), last) > 365
       ) {
-        return view("Check the room allocation and dates.", 422);
+        return view({ message: "Check the room allocation and dates.", status: 422, draft });
       }
 
       await withNeonTx(async (c) => {
@@ -290,13 +230,13 @@ export async function POST(r: Request) {
         }
       });
     } else if (
-      val("kind") === "status" &&
+      kind === "status" &&
       /^HAGR-W-[0-9A-F]{18}$/.test(val("ref")) &&
       ["confirmed", "declined", "cancelled"].includes(val("next"))
     ) {
       await withNeonTx((c) => setStatus(c, val("ref"), val("next")));
     } else if (
-      val("kind") === "web_status" &&
+      kind === "web_status" &&
       /^HAGR-[0-9A-Z]+$/.test(val("ref")) &&
       ["CONFIRMED", "CANCELLED"].includes(val("next"))
     ) {
@@ -386,17 +326,21 @@ export async function POST(r: Request) {
         }
       }
     } else {
-      return view("No valid action was selected.", 422);
+      return view({ message: "No valid action was selected.", status: 422 });
     }
 
     return new Response(null, {
       status: 303,
-      headers: { Location: "/admin/booking-ops", "Cache-Control": "no-store" },
+      headers: {
+        Location: draft ? "/admin/booking-ops?saved=allocation#main" : "/admin/booking-ops",
+        "Cache-Control": "no-store",
+      },
     });
   } catch (e) {
-    return view(
-      e instanceof BookingProblem ? e.message : "Couldn’t save the change. Try again.",
-      e instanceof BookingProblem ? 409 : 503
-    );
+    return view({
+      message: e instanceof BookingProblem ? e.message : "Couldn’t save the change. Try again.",
+      status: e instanceof BookingProblem ? 409 : 503,
+      draft,
+    });
   }
 }

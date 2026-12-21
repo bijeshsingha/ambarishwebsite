@@ -40,10 +40,15 @@ export async function transaction<T>(work:(c:Queryable)=>Promise<T>):Promise<T>{
   }
 }
 export function h(v:unknown){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]??c));}
-export function page(title:string,body:string,status=200,extra:Record<string,string>={}){
-  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${h(title)} | Ambarish</title><style>body{font:16px system-ui;background:#f8f6f2;color:#24201b;margin:0}main{max-width:70rem;margin:auto;padding:24px}small{color:#655748}h1,h2{font-family:Georgia,serif}form,.panel{padding:18px;background:white;border:1px solid #ddd4c7;border-radius:10px;margin:12px 0}label{display:block;margin:8px 0}input,select,button{font:inherit;padding:.45em;max-width:100%;box-sizing:border-box}button{background:#383024;color:white;border:0;border-radius:6px;padding:.55em .85em;cursor:pointer}a{color:#68501b}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.record{overflow-wrap:anywhere}.notice{background:#fff1ce;padding:10px;border-radius:6px}summary{cursor:pointer}</style><main><small>HOTEL AMBARISH GRAND RESIDENCY</small><h1>${h(title)}</h1>${body}</main></html>`,{
+export function htmlResponse(title:string,css:string,body:string,status=200,extra:Record<string,string>={}){
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)} | Ambarish</title><style>${css}</style></head><body>${body}</body></html>`,{
     status,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",...extra}
   });
+}
+export function page(title:string,body:string,status=200,extra:Record<string,string>={}){
+  return htmlResponse(title,
+    "body{font:16px system-ui;background:#f8f6f2;color:#24201b;margin:0}main{max-width:70rem;margin:auto;padding:24px}small{color:#655748}h1,h2{font-family:Georgia,serif}form,.panel{padding:18px;background:white;border:1px solid #ddd4c7;border-radius:10px;margin:12px 0}label{display:block;margin:8px 0}input,select,button{font:inherit;padding:.45em;max-width:100%;box-sizing:border-box}button{background:#383024;color:white;border:0;border-radius:6px;padding:.55em .85em;cursor:pointer}a{color:#68501b}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.record{overflow-wrap:anywhere}.notice{background:#fff1ce;padding:10px;border-radius:6px}summary{cursor:pointer}",
+    `<main><small>HOTEL AMBARISH GRAND RESIDENCY</small><h1>${h(title)}</h1>${body}</main>`, status, extra);
 }
 export function sameOrigin(r:Request) {
   const previewHost=process.env.VERCEL_URL;
