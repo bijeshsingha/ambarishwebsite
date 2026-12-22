@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
 import { portalStyles } from "@/app/admin/booking-ops/portal-styles";
 import { HOTEL_INFO } from "@/data/hotel-info";
 import { withNeonTx } from "@/lib/booking-store";
 import { catalogBookingMode } from "@/lib/catalog-booking-mode";
 import { catalogPrice, createCatalogReservation, findBookableRoom, getCatalogReceipt, planNames, validateCatalogStay, type CatalogStay, type MealPlan } from "@/lib/catalog-booking";
+import { sendGuestPendingRequestEmail } from "@/lib/email";
 import { boundedForm, h, htmlResponse, sameOrigin } from "@/lib/standalone-booking";
 import { BookingProblem, indiaToday } from "@/lib/standalone-booking-core";
 import { getCatalogRoomAvailability, type AvailableWebsiteRoom } from "@/lib/website-room-catalog";
@@ -200,9 +202,22 @@ export async function POST(request: Request) {
   const val = (key: string) => form.get(key)?.trim() ?? "";
   try {
     const token = val("token");
-    const reference = await createCatalogReservation({ ...stay, token, roomId: val("room"), plan: getPlan(form.get("plan")), promoCode: val("promo"),
-      expectedTotalPaise: /^\d+$/.test(val("total")) ? Number(val("total")) : -1, name: val("name"), email: val("email"),
+    const guestName = val("name");
+    const guestEmail = val("email");
+    const { reference, requestedRoomName } = await createCatalogReservation({ ...stay, token, roomId: val("room"), plan: getPlan(form.get("plan")), promoCode: val("promo"),
+      expectedTotalPaise: /^\d+$/.test(val("total")) ? Number(val("total")) : -1, name: guestName, email: guestEmail,
       phone: val("phone").replace(/[\s-]/g, ""), notes: val("notes"), agreed: val("agreed") === "yes" }, preview);
+    if (mode === "live" && requestedRoomName) {
+      after(async () => {
+        try {
+          await sendGuestPendingRequestEmail({ reference, guestName, guestEmail, checkIn: stay.checkIn,
+            checkOut: stay.checkOut, roomName: requestedRoomName, rooms: stay.quantity });
+        } catch (error) {
+          const code = error instanceof Error && "code" in error ? String(error.code) : "SMTP unavailable";
+          console.warn("[Catalog booking] Pending request email failed:", reference, code);
+        }
+      });
+    }
     return new Response(null, { status: 303, headers: { Location: `/checkout?${new URLSearchParams({ reference, token })}`, "Cache-Control": "no-store" } });
   } catch (error) {
     return errorPage(preview, error, stayLink("/checkout", stay, { room: val("room"), plan: val("plan"), promo: val("promo") }));

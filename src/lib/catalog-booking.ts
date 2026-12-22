@@ -71,7 +71,7 @@ export async function createCatalogReservation(booking: CatalogReservationInput,
       "SELECT booking_reference FROM amb_reservations WHERE checkout_id = $1 AND lookup_token_hash = $2",
       [booking.token, tokenHash]
     )).rows[0];
-    if (previous) return String(previous.booking_reference);
+    if (previous) return { reference: String(previous.booking_reference), requestedRoomName: null };
 
     const offers = await getCatalogRoomAvailability(client, booking.checkIn, booking.checkOut);
     const room = findBookableRoom(offers, booking.roomId, booking);
@@ -99,7 +99,7 @@ export async function createCatalogReservation(booking: CatalogReservationInput,
       VALUES ($1,$2,$1,$3,'PENDING_CONFIRMATION',$4::date,$5::date,$6,$7,$8,$9,'PAY_AT_HOTEL',$10,$11,$12,$13,$13)
     `, [booking.token, reference, tokenHash, booking.checkIn, booking.checkOut, booking.name, booking.email, booking.phone, booking.notes || null,
       JSON.stringify(financial), JSON.stringify(bookedRooms), preview ? "PREVIEW" : "PENDING", now]);
-    return reference;
+    return { reference, requestedRoomName: room.name };
   });
 }
 

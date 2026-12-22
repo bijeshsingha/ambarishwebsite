@@ -653,6 +653,59 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
 }
 
 /**
+ * Acknowledges a Pay at Hotel request while it is awaiting staff approval.
+ */
+export async function sendGuestPendingRequestEmail(payload: {
+  reference: string;
+  guestName: string;
+  guestEmail: string;
+  checkIn: string;
+  checkOut: string;
+  roomName: string;
+  rooms: number;
+}) {
+  const mailSetup = getMailTransporter();
+  if (!mailSetup) throw new Error("SMTP is not configured");
+
+  const subject = `Pay at Hotel request ${sanitizeHeader(payload.reference)} – awaiting hotel confirmation`;
+  const message = "The front desk will review your request. Your room is confirmed only after the hotel approves it. If approved, we’ll send you a separate confirmation email.";
+  const details = [
+    ["Request reference", payload.reference],
+    ["Check-in", payload.checkIn],
+    ["Check-out", payload.checkOut],
+    ["Requested rooms", `${payload.rooms} × ${payload.roomName}`],
+  ];
+
+  await mailSetup.transporter.sendMail({
+    from: { name: HOTEL_INFO.name, address: mailSetup.senderEmail },
+    to: { name: "", address: payload.guestEmail },
+    replyTo: HOTEL_INFO.email,
+    subject,
+    text: [
+      `Dear ${payload.guestName},`,
+      "We received your Pay at Hotel request. It is awaiting hotel confirmation.",
+      message,
+      details.map(([label, value]) => `${label}: ${value}`).join("\n"),
+      `Front desk: ${HOTEL_INFO.phone} · ${HOTEL_INFO.email}`,
+      "Hotel Ambarish Grand Residency by Divine View",
+    ].join("\n\n"),
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+      <body style="margin:0;padding:24px 12px;background:#f6f4f0;color:#1a1715;font:15px/1.6 Arial,sans-serif">
+        <div style="max-width:560px;margin:auto;padding:24px;background:#fff;border:1px solid #e6dfd5;border-radius:12px">
+          <p style="margin:0;color:#5c554e">Hotel Ambarish Grand Residency by Divine View</p>
+          <h1 style="margin:12px 0;font-size:24px">Awaiting hotel confirmation</h1>
+          <p>Dear ${escapeHtml(payload.guestName)},</p>
+          <p>We received your Pay at Hotel request. ${message}</p>
+          <table style="width:100%;border-collapse:collapse">
+            ${details.map(([label, value]) => `<tr><th scope="row" style="padding:8px;text-align:left;border-bottom:1px solid #e6dfd5">${label}</th><td style="padding:8px;border-bottom:1px solid #e6dfd5">${escapeHtml(value)}</td></tr>`).join("")}
+          </table>
+          <p style="margin-bottom:0">Questions? Call the front desk at <a href="tel:${HOTEL_INFO.phoneRaw}">${HOTEL_INFO.phone}</a> or reply to this email.</p>
+        </div>
+      </body></html>`,
+  });
+}
+
+/**
  * Dispatches confirmed voucher to the guest when Front Desk confirms the reservation
  */
 export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPayload) {
