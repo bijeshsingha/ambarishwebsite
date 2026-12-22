@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Direct Booking & Room Availability | Hotel Ambarish Grand Residency Guwahati",
   description:
-    "Official direct booking portal for Hotel Ambarish Grand Residency, Paltan Bazaar, Guwahati. Guaranteed best rates, complimentary 5:00 AM early check-in assistance, and instant reservation confirmation.",
+    "Check room availability and direct rates at Hotel Ambarish Grand Residency in Paltan Bazaar, Guwahati. Send a Pay at Hotel request for the front desk to confirm.",
   alternates: {
     canonical: "https://www.ambarishbydivineview.com/booking",
   },
   openGraph: {
     title: "Direct Booking | Hotel Ambarish Grand Residency Guwahati",
     description:
-      "Instant room confirmation with direct booking privileges and free early check-in assistance.",
+      "Check live room availability and send a Pay at Hotel request for hotel confirmation.",
     url: "https://www.ambarishbydivineview.com/booking",
   },
 };

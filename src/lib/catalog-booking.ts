@@ -2,13 +2,52 @@ import { createHash, randomBytes } from "node:crypto";
 import { validateAndApplyPromo } from "@/data/promos";
 import { nextNeonReservationReference, withNeonTx } from "@/lib/booking-store";
 import { calculateRoomGST } from "@/lib/gst";
-import { BookingProblem, lockInventory, nightsBetween, validRequestStay } from "@/lib/standalone-booking-core";
+import { BookingProblem, indiaToday, lockInventory, nightsBetween, validRequestStay } from "@/lib/standalone-booking-core";
 import { getCatalogRoomAvailability, type WebsiteRoom } from "@/lib/website-room-catalog";
 
 export type CatalogStay = { checkIn: string; checkOut: string; adults: number; children: number; quantity: number };
 export type MealPlan = "EP" | "CP";
 export const planNames: Record<MealPlan, string> = { EP: "Room only", CP: "With breakfast" };
 export const CATALOG_INVENTORY_SOURCE = "WEBSITE_CATALOG";
+
+export function readCatalogStay(params: URLSearchParams): CatalogStay {
+  return {
+    checkIn: params.get("checkIn") ?? "",
+    checkOut: params.get("checkOut") ?? "",
+    adults: Number(params.get("adults") ?? params.get("guests") ?? 2),
+    children: Number(params.get("children") ?? 0),
+    quantity: Number(params.get("quantity") ?? params.get("rooms") ?? 1),
+  };
+}
+
+export function getCatalogPlan(value: string | null): MealPlan {
+  if (!value || value === "EP") return "EP";
+  if (value === "CP") return "CP";
+  throw new BookingProblem("Choose a valid rate plan.");
+}
+
+export function catalogStayLink(path: "/booking" | "/checkout", stay: CatalogStay, extras: Record<string, string> = {}) {
+  const params = new URLSearchParams({
+    checkIn: stay.checkIn, checkOut: stay.checkOut, adults: String(stay.adults),
+    children: String(stay.children), rooms: String(stay.quantity), ...extras,
+  });
+  return `${path}?${params}`;
+}
+
+export async function getCatalogStayOffers(stay: CatalogStay, useNextAvailableDate = false) {
+  const today = indiaToday();
+  return withNeonTx(async (client) => {
+    const dates = { ...stay };
+    if (useNextAvailableDate && (!dates.checkIn || dates.checkIn < today)) {
+      const { rows } = await client.query("SELECT min(stay_date)::text AS day FROM amb_web_room_allocations WHERE stay_date >= $1::date AND rooms > 0", [today]);
+      dates.checkIn = String(rows[0]?.day ?? today);
+      dates.checkOut = new Date(Date.parse(dates.checkIn) + 86_400_000).toISOString().slice(0, 10);
+    }
+    validateCatalogStay(dates);
+    const offers = await getCatalogRoomAvailability(client, dates.checkIn, dates.checkOut);
+    return { stay: dates, offers };
+  });
+}
 
 export function validateCatalogStay(stay: CatalogStay) {
   if (!validRequestStay(stay.checkIn, stay.checkOut)) throw new BookingProblem("Choose 1–30 nights with arrival today or later.");

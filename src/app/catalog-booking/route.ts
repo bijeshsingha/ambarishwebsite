@@ -2,13 +2,12 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { portalStyles } from "@/app/admin/booking-ops/portal-styles";
 import { HOTEL_INFO } from "@/data/hotel-info";
-import { withNeonTx } from "@/lib/booking-store";
 import { catalogBookingMode } from "@/lib/catalog-booking-mode";
-import { catalogPrice, createCatalogReservation, findBookableRoom, getCatalogReceipt, planNames, validateCatalogStay, type CatalogStay, type MealPlan } from "@/lib/catalog-booking";
+import { catalogPrice, catalogStayLink as stayLink, createCatalogReservation, findBookableRoom, getCatalogReceipt, getCatalogStayOffers, getCatalogPlan as getPlan, readCatalogStay as readStay, type CatalogStay, type MealPlan } from "@/lib/catalog-booking";
 import { sendGuestPendingRequestEmail } from "@/lib/email";
 import { boundedForm, h, htmlResponse, sameOrigin } from "@/lib/standalone-booking";
 import { BookingProblem, indiaToday } from "@/lib/standalone-booking-core";
-import { getCatalogRoomAvailability, type AvailableWebsiteRoom } from "@/lib/website-room-catalog";
+import type { AvailableWebsiteRoom } from "@/lib/website-room-catalog";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,8 +39,16 @@ const styles = `${portalStyles}
   @media (max-width: 430px) { .guest-cards,.guest-details { grid-template-columns: 1fr; } .guest-form,.guest-summary { padding-inline: 16px; } }
 `;
 
+const websiteReceiptStyles = `${styles}
+  :root { --ink: #1c1917; --muted: #57534e; --wash: #faf8f5; --line: #e7e2d9; --accent: #80642f; --navy: #80642f; }
+  .masthead { background: #fff; border-bottom: 1px solid var(--line); color: var(--ink); }
+  .brand-property, .portal-nav a { color: #73541e; }
+  .portal-nav a:hover, .portal-nav a:focus-visible { color: #73541e; background: #faf5eb; }
+  .page-heading h1, .panel-heading h2 { font-family: Georgia, serif; letter-spacing: -.02em; }
+`;
+
 function page(preview: boolean, title: string, detail: string, body: string, status = 200) {
-  return htmlResponse(title, styles, `<header class="masthead"><div class="masthead-inner guest-width">
+  return htmlResponse(title, preview ? styles : websiteReceiptStyles, `<header class="masthead"><div class="masthead-inner guest-width">
     <a class="brand" href="/" style="text-decoration:none"><img class="brand-mark" src="/images/ambarish-emblem.jpg" alt="" width="885" height="620">
       <div><div class="brand-name">Ambarish</div><div class="brand-property">Grand Residency by Divine View</div></div></a>
     ${preview ? '<p class="guest-mode">Booking preview · Test database</p>' : '<nav class="portal-nav" aria-label="Hotel"><a href="/rooms">Rooms &amp; Suites</a></nav>'}
@@ -56,25 +63,8 @@ function errorPage(preview: boolean, error: unknown, back = "/booking") {
     `<a class="button" href="${h(back)}">Review booking</a>`, expected ? 409 : 503);
 }
 
-function readStay(params: URLSearchParams): CatalogStay {
-  return { checkIn: params.get("checkIn") ?? "", checkOut: params.get("checkOut") ?? "",
-    adults: Number(params.get("adults") ?? params.get("guests") ?? 2), children: Number(params.get("children") ?? 0),
-    quantity: Number(params.get("quantity") ?? params.get("rooms") ?? 1) };
-}
-
-function getPlan(value: string | null): MealPlan {
-  if (!value || value === "EP") return "EP";
-  if (value === "CP") return "CP";
-  throw new BookingProblem("Choose a valid rate plan.");
-}
-
 function hidden(values: Record<string, string | number>) {
   return Object.entries(values).map(([name, value]) => `<input type="hidden" name="${h(name)}" value="${h(value)}">`).join("");
-}
-
-function stayLink(path: "/booking" | "/checkout", stay: CatalogStay, params: Record<string, string> = {}) {
-  return `${path}?${new URLSearchParams({ checkIn: stay.checkIn, checkOut: stay.checkOut,
-    adults: String(stay.adults), children: String(stay.children), rooms: String(stay.quantity), ...params })}`;
 }
 
 function searchForm(stay: CatalogStay, promo: string) {
@@ -168,24 +158,16 @@ export async function GET(request: Request) {
   const preview = mode === "preview";
   const query = url.searchParams;
   const checkout = query.get("step") === "checkout";
-  const stay = readStay(query);
+  const requestedStay = readStay(query);
   const promo = (query.get("promo") ?? "").trim().slice(0, 32);
   try {
     if (checkout && query.has("reference")) return await receiptPage(preview, query.get("reference") ?? "", query.get("token") ?? "");
-    if (!checkout && (!stay.checkIn || stay.checkIn < indiaToday())) {
-      stay.checkIn = await withNeonTx(async (client) => {
-        const { rows } = await client.query("SELECT min(stay_date)::text AS day FROM amb_web_room_allocations WHERE stay_date >= $1::date AND rooms > 0", [indiaToday()]);
-        return String(rows[0]?.day ?? indiaToday());
-      });
-      stay.checkOut = new Date(Date.parse(stay.checkIn) + 86_400_000).toISOString().slice(0, 10);
-    }
-    validateCatalogStay(stay);
-    const offers = await withNeonTx((client) => getCatalogRoomAvailability(client, stay.checkIn, stay.checkOut));
+    const { stay, offers } = await getCatalogStayOffers(requestedStay, !checkout);
     if (!checkout) return page(preview, "Book a room", "Check room availability and rates for your dates.", searchForm(stay, promo) + roomCards(offers, stay, promo));
     const room = findBookableRoom(offers, query.get("room") ?? "", stay);
     return checkoutPage(preview, room, stay, getPlan(query.get("plan")), promo);
   } catch (error) {
-    return errorPage(preview, error, checkout && promo ? stayLink("/checkout", stay, { room: query.get("room") ?? "", plan: query.get("plan") ?? "EP" }) : "/booking");
+    return errorPage(preview, error, checkout && promo ? stayLink("/checkout", requestedStay, { room: query.get("room") ?? "", plan: query.get("plan") ?? "EP" }) : "/booking");
   }
 }
 

@@ -26,6 +26,10 @@ export function proxy(request: NextRequest) {
   const mode = catalogBookingMode(request.nextUrl.hostname);
   if (pathname === "/catalog-booking" && mode) return NextResponse.next();
   if (pathname === "/booking" || pathname === "/checkout") {
+    if (mode === "live" && (request.method === "GET" || request.method === "HEAD") &&
+        (pathname === "/booking" || !request.nextUrl.searchParams.has("reference"))) {
+      return NextResponse.next({ headers: { ...NO_STORE, "Referrer-Policy": "same-origin" } });
+    }
     if (mode && (request.method === "GET" || request.method === "HEAD" || (pathname === "/checkout" && request.method === "POST"))) {
       const internal = request.nextUrl.clone();
       internal.pathname = "/catalog-booking";
