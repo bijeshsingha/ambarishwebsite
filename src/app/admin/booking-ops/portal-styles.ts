@@ -153,14 +153,14 @@ section[id] { scroll-margin-top: 14px; }
   .table-scroll { max-height: 500px; }
   .inventory-table, .inventory-table tbody { display: block; }
   .inventory-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .inventory-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; padding: 10px 16px 11px; border-bottom: 1px solid #e8edf0; }
+  .inventory-table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; padding: 10px 16px 11px; border-bottom: 1px solid #e8edf0; }
   .inventory-table tbody tr:last-child { border-bottom: 0; }
   .inventory-table td, .inventory-table :is(td:first-child, td:last-child) { border: 0; padding: 0; }
-  .inventory-date { grid-column: 1 / 3; grid-row: 1; align-self: center; }
+  .inventory-date { grid-column: 1 / 4; grid-row: 1; align-self: center; }
   .inventory-room { grid-column: 1 / -1; grid-row: 2; overflow-wrap: anywhere; }
   .inventory-table .numeric { text-align: left; }
   .numeric::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
-  .inventory-edit { grid-column: 3; grid-row: 1; }
+  .inventory-edit { grid-column: 4; grid-row: 1; }
   .edit-link { min-height: 44px; margin-block: -4px; }
   .reservation-grid { grid-template-columns: 1fr; }
   .reservation-card { padding: 15px 16px; }

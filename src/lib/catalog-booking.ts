@@ -1,0 +1,114 @@
+import { createHash, randomBytes } from "node:crypto";
+import { validateAndApplyPromo } from "@/data/promos";
+import { nextNeonReservationReference, withNeonTx } from "@/lib/booking-store";
+import { calculateRoomGST } from "@/lib/gst";
+import { BookingProblem, lockInventory, nightsBetween, validRequestStay } from "@/lib/standalone-booking-core";
+import { getCatalogRoomAvailability, type WebsiteRoom } from "@/lib/website-room-catalog";
+
+export type CatalogStay = { checkIn: string; checkOut: string; adults: number; children: number; quantity: number };
+export type MealPlan = "EP" | "CP";
+export const planNames: Record<MealPlan, string> = { EP: "Room only", CP: "With breakfast" };
+export const CATALOG_INVENTORY_SOURCE = "WEBSITE_CATALOG";
+
+export function validateCatalogStay(stay: CatalogStay) {
+  if (!validRequestStay(stay.checkIn, stay.checkOut)) throw new BookingProblem("Choose 1–30 nights with arrival today or later.");
+  if (!Number.isSafeInteger(stay.quantity) || stay.quantity < 1 || stay.quantity > 10 ||
+      !Number.isSafeInteger(stay.adults) || stay.adults < 1 || !Number.isSafeInteger(stay.children) || stay.children < 0) {
+    throw new BookingProblem("Enter a valid number of adults and children and book between 1 and 10 rooms.");
+  }
+}
+
+export function catalogPrice(room: WebsiteRoom, stay: CatalogStay, plan: MealPlan, promoCode: string) {
+  const nights = nightsBetween(stay.checkIn, stay.checkOut);
+  const guests = stay.adults + stay.children;
+  const roomPaise = room.nightlyRatePaise * stay.quantity * nights;
+  const extraGuests = Math.max(0, guests - room.includedGuests * stay.quantity);
+  const extraPaise = extraGuests * room.extraPaxPaise * nights;
+  const breakfastPaise = plan === "CP" ? 15_000 * stay.adults * nights : 0;
+  const subtotalPaise = roomPaise + extraPaise + breakfastPaise;
+  const promo = validateAndApplyPromo(promoCode, subtotalPaise / 100);
+  if (promoCode && !promo.isValid) throw new BookingProblem(promo.errorMessage ?? "Check the promotion code.");
+  const discountPaise = Math.min(subtotalPaise, Math.round(promo.discountAmount * 100));
+  const taxablePaise = subtotalPaise - discountPaise;
+  const taxRate = calculateRoomGST(taxablePaise / 100 / (nights * stay.quantity)).taxRate;
+  const taxPaise = Math.round(taxablePaise * taxRate);
+  const totalPaise = taxablePaise + taxPaise;
+  if (!Number.isSafeInteger(totalPaise) || totalPaise > 2_147_483_647 || subtotalPaise > 2_147_483_647) {
+    throw new BookingProblem("This total is too large for a single checkout. Contact the front desk.");
+  }
+  return { nights, roomPaise, extraGuests, extraPaise, breakfastPaise, subtotalPaise, discountPaise, taxPaise, totalPaise, taxRate, promoCode: promo.promo?.code ?? null };
+}
+
+export function findBookableRoom(rooms: (WebsiteRoom & { available: number })[], id: string, stay: CatalogStay) {
+  const room = rooms.find((entry) => entry.id === id);
+  if (!room || room.available < stay.quantity) throw new BookingProblem("The selected room type is unavailable for the whole stay.");
+  if (stay.adults + stay.children > room.maxGuests * stay.quantity) {
+    throw new BookingProblem(`${room.name} allows up to ${room.maxGuests} guests per room. Add a room or reduce the guest count.`);
+  }
+  return room;
+}
+
+const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const hashToken = (value: string) => createHash("sha256").update(value).digest("hex");
+
+export type CatalogReservationInput = CatalogStay & {
+  roomId: string; token: string; plan: MealPlan; promoCode: string; expectedTotalPaise: number;
+  name: string; email: string; phone: string; notes: string; agreed: boolean;
+};
+
+export async function createCatalogReservation(booking: CatalogReservationInput, preview: boolean) {
+  validateCatalogStay(booking);
+  if (!booking.agreed || !tokenPattern.test(booking.token) || !booking.name || booking.name.length > 120 ||
+      booking.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email) ||
+      !/^\+?\d{10,15}$/.test(booking.phone) || booking.notes.length > 500) {
+    throw new BookingProblem("Check the guest details and accept the booking terms.");
+  }
+
+  return withNeonTx(async (client) => {
+    await lockInventory(client);
+    const tokenHash = hashToken(booking.token);
+    const previous = (await client.query(
+      "SELECT booking_reference FROM amb_reservations WHERE checkout_id = $1 AND lookup_token_hash = $2",
+      [booking.token, tokenHash]
+    )).rows[0];
+    if (previous) return String(previous.booking_reference);
+
+    const offers = await getCatalogRoomAvailability(client, booking.checkIn, booking.checkOut);
+    const room = findBookableRoom(offers, booking.roomId, booking);
+    const price = catalogPrice(room, booking, booking.plan, booking.promoCode);
+    if (booking.expectedTotalPaise !== price.totalPaise) throw new BookingProblem("The rate changed while you were booking. Review the updated total before submitting again.");
+    const now = Date.now();
+    const reference = preview ? `HAGR-T${randomBytes(8).toString("hex").toUpperCase()}` : await nextNeonReservationReference(client);
+    const bookedRooms = [{ roomTypeId: room.id, roomName: room.name, ratePlanCode: booking.plan, ratePlanName: planNames[booking.plan], quantity: booking.quantity,
+      pricePerNight: room.nightlyRatePaise / 100, inventorySource: CATALOG_INVENTORY_SOURCE }];
+    const financial = { baseAmount: price.subtotalPaise / 100, discountAmount: price.discountPaise / 100, taxAmount: price.taxPaise / 100,
+      totalAmount: price.totalPaise / 100, extraPaxAmount: price.extraPaise / 100, currency: "INR", promoCode: price.promoCode };
+    await client.query(`
+      INSERT INTO amb_checkout_sessions (id, token_hash, check_in, check_out, adults, children, rooms, status,
+        subtotal_paise, discount_paise, tax_paise, total_paise, promo_code, expires_at, created_at, updated_at)
+      VALUES ($1,$2,$3::date,$4::date,$5,$6,$7,'CONFIRMED',$8,$9,$10,$11,$12,$13,$13,$13)
+    `, [booking.token, tokenHash, booking.checkIn, booking.checkOut, booking.adults, booking.children, booking.quantity,
+      price.subtotalPaise, price.discountPaise, price.taxPaise, price.totalPaise, price.promoCode, now]);
+    await client.query(`
+      INSERT INTO amb_checkout_items (checkout_id, room_type_id, rate_plan_code, quantity, unit_price_paise, tax_rate_bps)
+      VALUES ($1,$2,$3,$4,$5,$6)
+    `, [booking.token, room.id, booking.plan, booking.quantity, room.nightlyRatePaise, Math.round(price.taxRate * 10_000)]);
+    await client.query(`
+      INSERT INTO amb_reservations (id, booking_reference, checkout_id, lookup_token_hash, status, check_in, check_out,
+        guest_name, guest_email, guest_phone, special_requests, payment_method, financial_snapshot_json, booked_rooms_json, pms_status, created_at, updated_at)
+      VALUES ($1,$2,$1,$3,'PENDING_CONFIRMATION',$4::date,$5::date,$6,$7,$8,$9,'PAY_AT_HOTEL',$10,$11,$12,$13,$13)
+    `, [booking.token, reference, tokenHash, booking.checkIn, booking.checkOut, booking.name, booking.email, booking.phone, booking.notes || null,
+      JSON.stringify(financial), JSON.stringify(bookedRooms), preview ? "PREVIEW" : "PENDING", now]);
+    return reference;
+  });
+}
+
+export async function getCatalogReceipt(reference: string, token: string) {
+  if (!/^HAGR-[0-9A-Z]+$/.test(reference) || !tokenPattern.test(token)) return null;
+  const result = await withNeonTx((client) => client.query(`
+    SELECT r.status, r.check_in::text, r.check_out::text, r.booked_rooms_json, r.financial_snapshot_json, c.adults, c.children
+    FROM amb_reservations r JOIN amb_checkout_sessions c ON c.id = r.checkout_id
+    WHERE r.booking_reference = $1 AND r.lookup_token_hash = $2
+  `, [reference, hashToken(token)]));
+  return result.rows[0] ?? null;
+}

@@ -1,9 +1,11 @@
 import { formatCurrencyINR } from "@/lib/formatters";
+import { catalogBookingMode } from "@/lib/catalog-booking-mode";
 import { categories, h, htmlResponse } from "@/lib/standalone-booking";
 import type { AllocationDraft, InventoryAllocation, RoomSettingsDraft, WebsiteRoom } from "@/lib/website-room-catalog";
 import { portalStyles } from "./portal-styles";
 
 const portalPath = "/admin/booking-ops";
+const isPreview = () => catalogBookingMode("127.0.0.1") === "preview";
 // Keep the browser's Origin on same-origin form posts for the portal's CSRF check.
 const portalHeaders = { "Referrer-Policy": "same-origin" };
 const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -93,7 +95,7 @@ function webReservation(booking: BookingRow) {
   const actions = canCancel ? `<form class="reservation-actions" method="post">
     <input type="hidden" name="kind" value="web_status">
     <input type="hidden" name="ref" value="${h(booking.booking_reference)}">
-    ${canConfirm ? '<button class="button" name="next" value="CONFIRMED">Confirm &amp; email voucher</button>' : ""}
+    ${canConfirm ? `<button class="button" name="next" value="CONFIRMED">${isPreview() ? "Confirm test booking" : "Confirm &amp; email voucher"}</button>` : ""}
     <button class="button button-danger" name="next" value="CANCELLED">Cancel booking</button>
   </form>` : "";
 
@@ -155,7 +157,7 @@ function allocationForm(today: string, roomTypes: WebsiteRoom[], draft?: Allocat
         <label for="capacity">Rooms allocated per night</label>
         <input id="capacity" name="capacity" type="number" min="0" step="1" inputmode="numeric" value="${h(draft?.capacity)}" aria-describedby="allocation-help" required>
       </div>
-      <p id="allocation-help" class="hint allocation-hint">Enter the total for the website, including its confirmed rooms. Account for walk-ins, other channels, and earlier grouped bookings.</p>
+      <p id="allocation-help" class="hint allocation-hint">Enter the total for the website, including confirmed and pending rooms. Account for walk-ins, other channels, and earlier grouped bookings.</p>
       <button class="button" type="submit">Save allocation</button>
     </form>
   </section>`;
@@ -163,7 +165,8 @@ function allocationForm(today: string, roomTypes: WebsiteRoom[], draft?: Allocat
 
 function inventoryTable(inventory: InventoryAllocation[]) {
   const rows = inventory.map((allocation) => {
-    const open = Math.max(0, allocation.capacity - allocation.confirmed);
+    const pendingOrHeld = allocation.pendingOrHeld ?? 0;
+    const open = Math.max(0, allocation.capacity - allocation.confirmed - pendingOrHeld);
     const room = allocation.roomName;
     const editQuery = new URLSearchParams({ room: allocation.room, day: allocation.date });
     return `<tr>
@@ -171,6 +174,7 @@ function inventoryTable(inventory: InventoryAllocation[]) {
       <td class="inventory-room">${h(room)}</td>
       <td class="numeric" data-label="Allocated">${allocation.capacity}</td>
       <td class="numeric" data-label="Confirmed">${allocation.confirmed}</td>
+      <td class="numeric" data-label="Pending / held">${pendingOrHeld}</td>
       <td class="numeric" data-label="Open"><span class="pill${open > 0 ? " pill-positive" : ""}">${open}</span></td>
       <td class="inventory-edit"><a class="edit-link" href="${portalPath}?${h(editQuery.toString())}#allocation" aria-label="Edit ${h(room)} on ${h(dateLabel(allocation.date))}">Edit</a></td>
     </tr>`;
@@ -182,7 +186,7 @@ function inventoryTable(inventory: InventoryAllocation[]) {
     ${rows ? `<div class="table-scroll" tabindex="0" role="region" aria-label="Upcoming room allocations">
       <table class="inventory-table">
         <caption class="sr-only">Upcoming website allocations</caption>
-        <thead><tr><th scope="col">Date</th><th scope="col">Room category</th><th scope="col" class="numeric">Allocated</th><th scope="col" class="numeric">Confirmed</th><th scope="col" class="numeric">Open</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">Date</th><th scope="col">Room category</th><th scope="col" class="numeric">Allocated</th><th scope="col" class="numeric">Confirmed</th><th scope="col" class="numeric">Pending / held</th><th scope="col" class="numeric">Open</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>` : '<p class="empty-state">No allocations by room type yet. Select a room type and dates to set the number of rooms for the website.</p>'}
@@ -257,6 +261,7 @@ export function bookingDashboard({ today, tab, inventory, legacyInventory, roomT
         <div><h1>${labels[tab]}</h1><p>${tab === "inventory" ? "Set how many rooms the website can offer each night." : tab === "rooms" ? "Set website rates and guest limits by room type." : "Review and manage direct website reservations."}</p></div>
         <div class="hotel-date">Hotel date <time datetime="${h(today)}">${h(dateLabel(today, fullDate))}</time></div>
       </header>
+      ${isPreview() ? '<p class="notice" role="status">Local booking test · This portal uses the test database.</p>' : ""}
       ${message ? `<p class="notice${error ? " notice-error" : ""}" role="${error ? "alert" : "status"}">${h(message)}</p>` : ""}
       ${tab === "inventory" ? inventorySection : tab === "rooms" ? roomSettings(roomTypes, roomDraft) : reservations}
     </main>`, status, { headers: portalHeaders, allowLocalImages: true });

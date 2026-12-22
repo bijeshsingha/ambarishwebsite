@@ -15,8 +15,10 @@ import {
 } from "@/lib/booking-store";
 import { sendGuestCancelledBookingEmail, sendGuestConfirmedVoucherEmail } from "@/lib/email";
 import { calculateNights } from "@/lib/formatters";
+import { CATALOG_INVENTORY_SOURCE } from "@/lib/catalog-booking";
+import { catalogBookingMode } from "@/lib/catalog-booking-mode";
 import {
-  getRoomAllocations, getWebsiteRooms, saveRoomAllocation, saveRoomSettings,
+  bookedRoomTypeId, getCatalogRoomAvailability, getRoomAllocations, getWebsiteRooms, saveRoomAllocation, saveRoomSettings,
   type AllocationDraft, type InventoryAllocation, type RoomSettingsDraft,
 } from "@/lib/website-room-catalog";
 import { bookingDashboard, portalMessage, roomName, type PortalTab } from "./portal-view";
@@ -162,6 +164,7 @@ export async function POST(r: Request) {
     ) {
       const ref = val("ref");
       const nextStatus = val("next");
+      const mode = catalogBookingMode(new URL(r.url).hostname);
       const emailJob = await withNeonTx(async (c) => {
         await lockInventory(c);
         const resRow = (
@@ -179,8 +182,23 @@ export async function POST(r: Request) {
 
         const bookedRooms = JSON.parse(resRow.booked_rooms_json || "[]");
         const financial = JSON.parse(resRow.financial_snapshot_json || "{}");
+        const usesCatalog = bookedRooms.some((item: { inventorySource?: string }) => item.inventorySource === CATALOG_INVENTORY_SOURCE);
 
-        if (nextStatus === "CONFIRMED") {
+        if (nextStatus === "CONFIRMED" && usesCatalog) {
+          if (resRow.status !== "PENDING_CONFIRMATION") throw new BookingProblem("Only pending requests can be confirmed.");
+          const offers = await getCatalogRoomAvailability(c, resRow.check_in, resRow.check_out, resRow.id);
+          const needed = new Map<string, number>();
+          for (const item of bookedRooms) {
+            const id = bookedRoomTypeId(item);
+            const quantity = Number(item.quantity);
+            if (!id || !Number.isSafeInteger(quantity) || quantity < 1) throw new BookingProblem("Review the booked room type before confirming.");
+            needed.set(id, (needed.get(id) ?? 0) + quantity);
+          }
+          for (const [id, quantity] of needed) {
+            const room = offers.find((offer) => offer.id === id);
+            if (!room || room.available < quantity) throw new BookingProblem(`There is no longer enough room allocation to confirm ${ref}.`);
+          }
+        } else if (nextStatus === "CONFIRMED") {
           const stayDates = getStayDatesArray(resRow.check_in, resRow.check_out);
           const now = Date.now();
           const needed = new Map<"deluxe-room" | "executive-room" | "suite-room", number>();
@@ -234,7 +252,7 @@ export async function POST(r: Request) {
         };
       });
 
-      if (emailJob) {
+      if (emailJob && mode !== "preview") {
         try {
           if (emailJob.nextStatus === "CONFIRMED") {
             await sendGuestConfirmedVoucherEmail(emailJob.payload);

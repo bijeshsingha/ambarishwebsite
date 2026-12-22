@@ -12,7 +12,8 @@ export type WebsiteRoom = {
 
 export type RoomSettingsDraft = { room: string; price: string; extraPax: string; maxGuests: string };
 export type AllocationDraft = { room: string; day: string; last: string; capacity: string };
-export type InventoryAllocation = { date: string; room: string; roomName: string; capacity: number; confirmed: number };
+export type InventoryAllocation = { date: string; room: string; roomName: string; capacity: number; confirmed: number; pendingOrHeld?: number };
+export type AvailableWebsiteRoom = WebsiteRoom & { available: number };
 
 export async function getWebsiteRooms(client: Queryable): Promise<WebsiteRoom[]> {
   const { rows } = await client.query(`
@@ -79,15 +80,6 @@ export function bookedRoomTypeId(room: Record<string, unknown>) {
 
 type ConfirmedReservation = { check_in: string; check_out: string; booked_rooms_json: string };
 
-async function getConfirmedReservations(client: Queryable, firstNight: string, lastNight: string | null = null) {
-  const { rows } = await client.query(`
-    SELECT check_in::text AS check_in, check_out::text AS check_out, booked_rooms_json
-    FROM amb_reservations
-    WHERE status = 'CONFIRMED' AND check_out > $1::date AND ($2::date IS NULL OR check_in <= $2::date)
-  `, [firstNight, lastNight]);
-  return rows as ConfirmedReservation[];
-}
-
 export function confirmedRoomsByType(reservations: ConfirmedReservation[], roomTypeId: string, night: string) {
   let confirmed = 0;
   for (const booking of reservations) {
@@ -104,6 +96,46 @@ export function confirmedRoomsByType(reservations: ConfirmedReservation[], roomT
   return confirmed;
 }
 
+async function websiteInventoryUse(client: Queryable, firstNight: string, lastNight: string, excludeReservation?: string) {
+  const { rows: reservations } = await client.query(`
+    SELECT check_in::text AS check_in, check_out::text AS check_out, booked_rooms_json, status
+    FROM amb_reservations WHERE status IN ('CONFIRMED', 'PENDING_CONFIRMATION')
+      AND check_out > $1::date AND check_in <= $2::date AND ($3::text IS NULL OR id <> $3)
+  `, [firstNight, lastNight, excludeReservation ?? null]);
+  const { rows: holds } = await client.query(`
+    SELECT room_type_id, stay_date::text, SUM(quantity)::integer AS rooms
+    FROM amb_inventory_holds WHERE status = 'ACTIVE' AND expires_at > $3
+      AND stay_date BETWEEN $1::date AND $2::date GROUP BY room_type_id, stay_date
+  `, [firstNight, lastNight, Date.now()]);
+  const activeHolds = new Map(holds.map((row) => [`${row.room_type_id}/${row.stay_date}`, Number(row.rooms)]));
+  const confirmed = reservations.filter((row) => row.status === "CONFIRMED") as ConfirmedReservation[];
+  const pending = reservations.filter((row) => row.status === "PENDING_CONFIRMATION") as ConfirmedReservation[];
+  return (room: string, date: string) => ({
+    confirmed: confirmedRoomsByType(confirmed, room, date),
+    pendingOrHeld: confirmedRoomsByType(pending, room, date) + (activeHolds.get(`${room}/${date}`) ?? 0),
+  });
+}
+
+export async function getCatalogRoomAvailability(client: Queryable, checkIn: string, checkOut: string, excludeReservation?: string): Promise<AvailableWebsiteRoom[]> {
+  const length = nightsBetween(checkIn, checkOut);
+  if (length < 1 || length > 30) throw new BookingProblem("Choose a stay from 1 to 30 nights.");
+  const nights = Array.from({ length }, (_, index) => new Date(Date.parse(checkIn) + index * 86_400_000).toISOString().slice(0, 10));
+  const lastNight = nights[nights.length - 1];
+  const catalog = await getWebsiteRooms(client);
+  const { rows: allocations } = await client.query(`
+    SELECT room_type_id, stay_date::text, rooms FROM amb_web_room_allocations WHERE stay_date BETWEEN $1::date AND $2::date
+  `, [checkIn, lastNight]);
+  const capacity = new Map(allocations.map((row) => [`${row.room_type_id}/${row.stay_date}`, Number(row.rooms)]));
+  const usage = await websiteInventoryUse(client, checkIn, lastNight, excludeReservation);
+  return catalog.map((room) => ({
+    ...room,
+    available: Math.min(...nights.map((date) => {
+      const { confirmed, pendingOrHeld } = usage(room.id, date);
+      return Math.max(0, Math.min(capacity.get(`${room.id}/${date}`) ?? 0, room.physicalRooms) - confirmed - pendingOrHeld);
+    })),
+  }));
+}
+
 export async function getRoomAllocations(client: Queryable, today: string): Promise<InventoryAllocation[]> {
   const { rows } = await client.query(`
     SELECT a.stay_date::text, a.room_type_id, a.rooms, r.name
@@ -112,11 +144,11 @@ export async function getRoomAllocations(client: Queryable, today: string): Prom
     ORDER BY a.stay_date, r.sort_order LIMIT 180
   `, [today]);
   if (!rows.length) return [];
-  const confirmed = await getConfirmedReservations(client, today, String(rows.at(-1)?.stay_date));
+  const usage = await websiteInventoryUse(client, today, String(rows.at(-1)?.stay_date));
   return rows.map((row) => {
     const date = String(row.stay_date);
     const room = String(row.room_type_id);
-    return { date, room, roomName: String(row.name), capacity: Number(row.rooms), confirmed: confirmedRoomsByType(confirmed, room, date) };
+    return { date, room, roomName: String(row.name), capacity: Number(row.rooms), ...usage(room, date) };
   });
 }
 
@@ -139,11 +171,12 @@ export async function saveRoomAllocation(client: Queryable, draft: AllocationDra
     throw new BookingProblem(`${entry.name} has ${entry.physical_rooms} physical rooms. Enter that number or fewer.`);
   }
 
-  const confirmed = await getConfirmedReservations(client, day, last);
+  const usage = await websiteInventoryUse(client, day, last);
   for (let offset = 0; offset <= span; offset++) {
     const night = new Date(Date.parse(day) + offset * 86_400_000).toISOString().slice(0, 10);
-    const booked = confirmedRoomsByType(confirmed, room, night);
-    if (capacity < booked) throw new BookingProblem(`${booked} rooms are already confirmed on ${night}. Choose a higher allocation.`);
+    const { confirmed, pendingOrHeld } = usage(room, night);
+    const reserved = confirmed + pendingOrHeld;
+    if (capacity < reserved) throw new BookingProblem(`${reserved} rooms are reserved or held on ${night}. Choose a higher allocation.`);
   }
 
   await client.query(`

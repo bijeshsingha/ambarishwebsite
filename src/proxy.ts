@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { catalogBookingMode } from "@/lib/catalog-booking-mode";
 
 const MESSAGE = "Online bookings are temporarily paused.";
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -22,6 +23,16 @@ a{color:#4e3824}a:focus-visible{outline:3px solid #8d683b;outline-offset:4px}.ca
 // and reconciliation for payments already started outside this matcher.
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname.replace(/\/$/, "");
+  const mode = catalogBookingMode(request.nextUrl.hostname);
+  if (pathname === "/catalog-booking" && mode) return NextResponse.next();
+  if (pathname === "/booking" || pathname === "/checkout") {
+    if (mode && (request.method === "GET" || request.method === "HEAD" || (pathname === "/checkout" && request.method === "POST"))) {
+      const internal = request.nextUrl.clone();
+      internal.pathname = "/catalog-booking";
+      internal.searchParams.set("step", pathname === "/checkout" ? "checkout" : "search");
+      return NextResponse.rewrite(internal);
+    }
+  }
   if (pathname === "/api/v1/reservations" &&
       (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS")) {
     return NextResponse.next();
@@ -34,7 +45,7 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  if (pathname !== "/booking" && pathname !== "/checkout") {
+  if (pathname !== "/booking" && pathname !== "/checkout" && pathname !== "/catalog-booking") {
     return NextResponse.next();
   }
 
@@ -48,6 +59,7 @@ export const config = {
   matcher: [
     "/booking",
     "/checkout",
+    "/catalog-booking",
     "/api/v1/availability/quote",
     "/api/v1/checkouts",
     "/api/v1/payment/order",
