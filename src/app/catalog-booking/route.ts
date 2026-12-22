@@ -31,6 +31,9 @@ const styles = `${portalStyles}
   .guest-form textarea { width: 100%; min-height: 68px; border: 1px solid #bdcbd5; border-radius: 8px; padding: 8px; font: inherit; }
   .guest-terms { display: flex; align-items: start; gap: 8px; }
   .guest-terms input { margin-top: 5px; }
+  .request-notice { display: grid; gap: 3px; padding: 13px 16px; border: 1px solid #ebd4af; border-radius: 9px; background: var(--amber-light); color: var(--amber); }
+  .request-notice strong { font-weight: 700; }
+  .request-notice span { font-size: 13px; }
   @media (max-width: 740px) { .guest-cards,.stay-fields { grid-template-columns: repeat(2,minmax(0,1fr)); } }
   @media (max-width: 430px) { .guest-cards,.guest-details { grid-template-columns: 1fr; } .guest-form,.guest-summary { padding-inline: 16px; } }
 `;
@@ -129,9 +132,10 @@ function checkoutPage(preview: boolean, room: AvailableWebsiteRoom, stay: Catalo
           <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="20" value="${preview ? "0000000000" : ""}" required></div>
         </div>
         <div class="field"><label for="notes">Special requests (optional)</label><textarea id="notes" name="notes" maxlength="500"></textarea></div>
-        <p class="guest-meta">Pay at Hotel · Check-in ${h(HOTEL_INFO.checkInTime)} · Check-out ${h(HOTEL_INFO.checkOutTime)}</p>
+        <p class="request-notice"><strong>Pay at Hotel booking request</strong><span>Your room is confirmed only after the hotel approves your request. Payment is made at the hotel.</span></p>
+        <p class="guest-meta">Check-in ${h(HOTEL_INFO.checkInTime)} · Check-out ${h(HOTEL_INFO.checkOutTime)}</p>
         <label class="guest-terms"><input type="checkbox" name="agreed" value="yes"${preview ? " checked" : ""} required><span>I agree to the <a href="/policies">hotel booking policies</a>.</span></label>
-        <div><button class="button" type="submit">${preview ? "Submit test booking" : "Request booking"}</button>
+        <div><button class="button" type="submit">${preview ? "Submit test booking" : "Send Pay at Hotel request"}</button>
           <a class="button button-subtle" href="${h(stayLink("/booking", stay, { promo }))}">Change room</a></div>
       </form>
     </section>`);
@@ -142,8 +146,10 @@ async function receiptPage(preview: boolean, reference: string, token: string) {
   if (!booking) return page(preview, "Booking receipt not found", "Open the receipt link provided when you submitted your request.", '<a class="button" href="/booking">Room search</a>', 404);
   const firstRoom = JSON.parse(String(booking.booked_rooms_json))[0];
   const financial = JSON.parse(String(booking.financial_snapshot_json));
+  const pending = booking.status === "PENDING_CONFIRMATION";
   const title = booking.status === "CONFIRMED" ? "Booking confirmed" : booking.status === "CANCELLED" ? "Booking cancelled" : "Booking request received";
-  return page(preview, title, booking.status === "PENDING_CONFIRMATION" ? "The front desk will confirm your request." : "Your reservation details are below.", `
+  return page(preview, title, pending ? "The front desk will review your Pay at Hotel request." : "Your reservation details are below.", `
+    ${pending ? '<p class="request-notice" role="status" style="margin-bottom: 16px;"><strong>Awaiting hotel confirmation</strong><span>Your room is confirmed only after the hotel approves this request.</span></p>' : ""}
     <section class="panel"><header class="panel-heading"><h2>${h(reference)}</h2><p>${h(booking.check_in)} to ${h(booking.check_out)}</p></header>
     <dl class="guest-summary"><div><dt>Room type</dt><dd>${h(firstRoom.roomName)} × ${h(firstRoom.quantity)}</dd></div>
       <div><dt>Guests</dt><dd>${Number(booking.adults) + Number(booking.children)}</dd></div>
