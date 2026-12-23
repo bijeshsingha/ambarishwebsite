@@ -6,7 +6,7 @@ import {
   GuestBookingError, GuestBookingLayout, guestBookingQuery, guestRoomPhotos,
   type GuestBookingSearchParams,
 } from "@/components/booking/GuestBookingLayout";
-import { HOTEL_INFO } from "@/data/hotel-info";
+import { HOTEL_INFO, PAY_AT_HOTEL_REQUEST_NOTICE } from "@/data/hotel-info";
 import { catalogPrice, catalogStayLink, findBookableRoom, getCatalogPlan, getCatalogStayOffers, readCatalogStay } from "@/lib/catalog-booking";
 
 export const dynamic = "force-dynamic";
@@ -100,7 +100,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Gue
               <h2 id="payment-title" className="border-b border-[#E7E2D9] pb-3 font-serif text-xl">Payment Method</h2>
               <div className="rounded-xl border border-[#D5C29F] bg-[#FAF5EB] p-4 text-[#443825]">
                 <h3 className="flex items-center gap-2 font-semibold"><Building2 aria-hidden="true" size={19} /> Pay at Hotel booking request</h3>
-                <p className="mt-1 text-sm leading-relaxed">Your room is confirmed only after the hotel approves your request. Payment is made at the hotel.</p>
+                <p className="mt-1 text-sm leading-relaxed">{PAY_AT_HOTEL_REQUEST_NOTICE} Payment is made at the hotel after approval.</p>
               </div>
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1 accent-[#80642F]" name="agreed" value="yes" required />

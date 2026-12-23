@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Hotel Ambarish Grand Residency by Divine View | Guwahati",
-    description: "Comfortable rooms, in-house dining, and a convenient stay near Guwahati Railway Station. Best rate guarantee with instant direct booking.",
+    description: "Comfortable rooms, in-house dining, and a convenient stay near Guwahati Railway Station. Check room availability and request a direct booking.",
     url: "https://www.ambarishbydivineview.com",
     siteName: "Hotel Ambarish Grand Residency by Divine View",
     images: [

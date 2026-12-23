@@ -18,7 +18,7 @@ export default function ClosingCTA() {
         </h2>
 
         <p className="text-[#5C5850] text-sm sm:text-base font-normal max-w-xl mx-auto leading-relaxed">
-          Book directly on our official website for guaranteed rates, early check-in assistance from 5:00 AM (subject to availability), and instant booking confirmation.
+          Check room availability and rates, then send a Pay at Hotel request. Our front desk will contact you to confirm your stay.
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3.5 pt-3">

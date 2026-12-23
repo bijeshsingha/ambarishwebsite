@@ -38,6 +38,8 @@ export interface HotelInfo {
   }[];
 }
 
+export const PAY_AT_HOTEL_REQUEST_NOTICE = "Our front desk will contact you to review your request. Your booking is confirmed only after the hotel approves it.";
+
 export const HOTEL_INFO: HotelInfo = {
   name: "Hotel Ambarish Grand Residency by Divine View",
   tagline: "A comfortable Guwahati stay, made simple.",

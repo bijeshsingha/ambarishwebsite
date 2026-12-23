@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import fs from "fs";
 import path from "path";
 import { serverConfig } from "@/lib/config";
-import { HOTEL_INFO } from "@/data/hotel-info";
+import { HOTEL_INFO, PAY_AT_HOTEL_REQUEST_NOTICE } from "@/data/hotel-info";
 import { formatCurrencyINR } from "@/lib/formatters";
 
 /**
@@ -119,8 +119,8 @@ export function sanitizeHeader(str: any): string {
 /**
  * Creates and returns configured Nodemailer transporter with defensive locks
  */
-function getMailTransporter() {
-  const { host, port, user, pass } = serverConfig.mail;
+function getMailTransporter(settings: Pick<typeof serverConfig.mail, "host" | "port" | "user" | "pass"> = serverConfig.mail) {
+  const { host, port, user, pass } = settings;
 
   if (!pass) {
     return null;
@@ -131,13 +131,32 @@ function getMailTransporter() {
       host,
       port,
       secure: port === 465,
+      requireTLS: process.env.NODE_ENV === "production" && port === 587,
       auth: { user, pass },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 20000,
       // SEC 11: Defend against SSRF / local file access from untrusted templates
       disableFileAccess: true,
       disableUrlAccess: true,
     } as any),
     senderEmail: user,
   };
+}
+
+function getBookingMailTransporter() {
+  const config = process.env.AMBARISH_BOOKING_SMTP;
+  if (!config) return getMailTransporter();
+  try {
+    const { host, port, user, pass } = JSON.parse(config);
+    if (typeof host === "string" && host && Number.isInteger(port) && port > 0 && port <= 65535 &&
+        typeof user === "string" && user && typeof pass === "string" && pass) {
+      return getMailTransporter({ host, port, user, pass });
+    }
+  } catch {
+    // Do not include the SMTP settings in errors printed to logs.
+  }
+  throw new Error("Booking SMTP settings are invalid");
 }
 
 /**
@@ -653,9 +672,9 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
 }
 
 /**
- * Acknowledges a Pay at Hotel request while it is awaiting staff approval.
+ * Acknowledges a Pay at Hotel request and alerts the team that can approve it.
  */
-export async function sendGuestPendingRequestEmail(payload: {
+export async function sendPayAtHotelRequestEmails(payload: {
   reference: string;
   guestName: string;
   guestEmail: string;
@@ -663,12 +682,13 @@ export async function sendGuestPendingRequestEmail(payload: {
   checkOut: string;
   roomName: string;
   rooms: number;
+  origin: string;
 }) {
-  const mailSetup = getMailTransporter();
+  const mailSetup = getBookingMailTransporter();
   if (!mailSetup) throw new Error("SMTP is not configured");
 
   const subject = `Pay at Hotel request ${sanitizeHeader(payload.reference)} – awaiting hotel confirmation`;
-  const message = "The front desk will review your request. Your room is confirmed only after the hotel approves it. If approved, we’ll send you a separate confirmation email.";
+  const message = `${PAY_AT_HOTEL_REQUEST_NOTICE} If approved, we’ll email your confirmation voucher.`;
   const details = [
     ["Request reference", payload.reference],
     ["Check-in", payload.checkIn],
@@ -676,8 +696,11 @@ export async function sendGuestPendingRequestEmail(payload: {
     ["Requested rooms", `${payload.rooms} × ${payload.roomName}`],
   ];
 
-  await mailSetup.transporter.sendMail({
-    from: { name: HOTEL_INFO.name, address: mailSetup.senderEmail },
+  const from = { name: HOTEL_INFO.name, address: mailSetup.senderEmail };
+  const detailText = details.map(([label, value]) => `${label}: ${value}`).join("\n");
+  const staffPortal = new URL("/admin/booking-ops?tab=reservations", payload.origin).href;
+  const guestEmail = mailSetup.transporter.sendMail({
+    from,
     to: { name: "", address: payload.guestEmail },
     replyTo: HOTEL_INFO.email,
     subject,
@@ -685,7 +708,7 @@ export async function sendGuestPendingRequestEmail(payload: {
       `Dear ${payload.guestName},`,
       "We received your Pay at Hotel request. It is awaiting hotel confirmation.",
       message,
-      details.map(([label, value]) => `${label}: ${value}`).join("\n"),
+      detailText,
       `Front desk: ${HOTEL_INFO.phone} · ${HOTEL_INFO.email}`,
       "Hotel Ambarish Grand Residency by Divine View",
     ].join("\n\n"),
@@ -703,13 +726,32 @@ export async function sendGuestPendingRequestEmail(payload: {
         </div>
       </body></html>`,
   });
+  const staffEmail = mailSetup.transporter.sendMail({
+    from,
+    to: { name: "Reservations", address: serverConfig.mail.recipient },
+    subject: `New Pay at Hotel request ${sanitizeHeader(payload.reference)}`,
+    text: [
+      "A Pay at Hotel request is awaiting your approval. Open Reservations to review the stay and contact the guest.",
+      detailText,
+      staffPortal,
+    ].join("\n\n"),
+  });
+  const recipients = ["guest", "front desk"];
+  (await Promise.allSettled([guestEmail, staffEmail])).forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      console.info("[Booking email] Request email accepted by SMTP:", payload.reference, recipients[index]);
+    } else {
+      const code = result.reason?.code ?? "SMTP_UNAVAILABLE";
+      console.warn("[Booking email] Request email failed:", payload.reference, recipients[index], code);
+    }
+  });
 }
 
 /**
  * Dispatches confirmed voucher to the guest when Front Desk confirms the reservation
  */
 export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPayload) {
-  const mailSetup = getMailTransporter();
+  const mailSetup = getBookingMailTransporter();
   if (!mailSetup) return { success: true, delivered: false };
 
   const cleanGuestEmail = sanitizeHeader(payload.guestEmail);
@@ -861,10 +903,11 @@ export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPa
         html: confirmedHtml,
         attachments: emailAttachments,
       });
+      console.info("[Booking email] Confirmation voucher accepted by SMTP:", safeSubjectRef);
       return { success: true, delivered: true };
     }
   } catch (err: any) {
-    console.warn("[Email] Confirmed voucher dispatch error:", err.message);
+    console.warn("[Booking email] Confirmation voucher failed:", safeSubjectRef, err.code ?? "SMTP_UNAVAILABLE");
   }
   return { success: false, delivered: false };
 }
