@@ -37,6 +37,7 @@ export interface ReservationEmailPayload {
   bookedRooms?: Array<{
     roomName?: string;
     bedType?: string;
+    ratePlanCode?: string;
     ratePlanName?: string;
     pricePerNight?: number;
     quantity?: number;
@@ -748,168 +749,103 @@ export async function sendPayAtHotelRequestEmails(payload: {
 }
 
 /**
- * Dispatches confirmed voucher to the guest when Front Desk confirms the reservation
+ * Sends a plain booking confirmation using the rates and meal plan saved at checkout.
  */
 export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPayload) {
   const mailSetup = getBookingMailTransporter();
-  if (!mailSetup) return { success: true, delivered: false };
+  if (!mailSetup) return { success: false, delivered: false };
 
-  const cleanGuestEmail = sanitizeHeader(payload.guestEmail);
-  const safeSubjectRef = sanitizeHeader(payload.confirmationNo);
-  const guestSubject = `Your Booking Voucher #${safeSubjectRef} is Confirmed & Guaranteed — Hotel Ambarish Grand Residency`;
-  const emailAttachments = logoAttachment ? [logoAttachment] : [];
-
-  const confirmedPayload = { ...payload, status: "CONFIRMED" };
-  const safeGuestName = escapeHtml(confirmedPayload.guestName);
-  const safeConfNo = escapeHtml(confirmedPayload.confirmationNo);
-
-  const confirmedHtml = `
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Booking Voucher - Hotel Ambarish Grand Residency</title>
-      <style>
-        body { margin: 0; padding: 0; background-color: #F6F4F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-        table { border-collapse: collapse; }
-      </style>
-    </head>
-    <body style="margin: 0; padding: 24px 12px; background-color: #F6F4F0;">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0">
-        <tr>
-          <td align="center">
-            <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; width: 100%; background-color: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E6DFD5; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
-              
-              <!-- Brand Logo Header -->
-              <tr>
-                <td style="padding: 30px 24px 22px; text-align: center; background-color: #FAF8F5; border-bottom: 2px solid #C5A059;">
-                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="220" style="display: block; width: 220px; max-width: 85%; height: auto; margin: 0 auto;" />
-                  <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #8C7355; margin-top: 10px; font-weight: 600;">
-                    Paltan Bazaar • Guwahati • Assam
-                  </div>
-                </td>
-              </tr>
-
-              <!-- Header Status Ribbon -->
-              <tr>
-                <td style="background-color: #047857; padding: 12px 24px; text-align: center;">
-                  <span style="font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #FFFFFF;">
-                    ✓ OFFICIAL RESERVATION CONFIRMATION • GUARANTEED
-                  </span>
-                </td>
-              </tr>
-
-              <!-- Main Content Body -->
-              <tr>
-                <td style="padding: 28px 28px 24px;">
-
-                  <p style="font-size: 15px; color: #1A1715; margin: 0 0 14px 0;">
-                    Dear <strong>${safeGuestName}</strong>,
-                  </p>
-
-                  <p style="font-size: 13px; color: #5C554E; line-height: 1.6; margin: 0 0 16px 0;">
-                    We are pleased to inform you that your reservation with <strong>Hotel Ambarish Grand Residency</strong> has been officially confirmed and guaranteed by our front desk.
-                  </p>
-
-                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 10px; margin-bottom: 20px;">
-                    <tr>
-                      <td style="padding: 14px 18px; font-size: 13px; color: #166534; line-height: 1.5;">
-                        <strong>✓ Room Allocation Confirmed &amp; Guaranteed</strong><br/>
-                        Your stay from <strong>${escapeHtml(confirmedPayload.checkIn)}</strong> to <strong>${escapeHtml(confirmedPayload.checkOut)}</strong> is guaranteed. Please present this voucher or reference code at the front desk upon arrival.
-                      </td>
-                    </tr>
-                  </table>
-
-                  <!-- Reference Code Box -->
-                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FAF8F5; border: 1px solid #EAE4DC; border-radius: 10px; margin-bottom: 20px;">
-                    <tr>
-                      <td style="padding: 16px; text-align: center;">
-                        <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #7D756E; display: block; margin-bottom: 4px;">
-                          Confirmed Booking Reference
-                        </span>
-                        <span style="font-family: monospace; font-size: 24px; font-weight: 700; color: #047857; letter-spacing: 2px;">
-                          ${safeConfNo}
-                        </span>
-                      </td>
-                    </tr>
-                  </table>
-
-                  <!-- Stay Details -->
-                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFFFFF; border: 1px solid #EAE4DC; border-radius: 10px; overflow: hidden; margin-bottom: 20px;">
-                    <tr>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 12px; color: #7D756E; width: 40%;">Check-in Date:</td>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 13px; font-weight: 600; color: #1A1715;">${escapeHtml(confirmedPayload.checkIn)} (12:00 PM • Early check-in from 5:00 AM)</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 12px; color: #7D756E;">Check-out Date:</td>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 13px; font-weight: 600; color: #1A1715;">${escapeHtml(confirmedPayload.checkOut)} (Until 12:00 PM)</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 12px; color: #7D756E;">Duration:</td>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 13px; color: #1A1715;">${confirmedPayload.nights} ${confirmedPayload.nights === 1 ? "Night" : "Nights"}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 12px; color: #7D756E;">Reserved Rooms:</td>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 13px; color: #1A1715;">${confirmedPayload.rooms} Room(s) &bull; ${confirmedPayload.adults} Adults</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 12px; color: #7D756E;">Total Amount:</td>
-                      <td style="padding: 10px 16px; border-bottom: 1px solid #F0ECE6; font-size: 15px; font-weight: 700; color: #047857; font-family: Georgia, serif;">${formatCurrencyINR(confirmedPayload.totalAmount || 0)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px 16px; font-size: 12px; color: #7D756E;">Payment Mode:</td>
-                      <td style="padding: 10px 16px; font-size: 13px; font-weight: 600; color: #047857;">
-                        ✓ Confirmed &bull; Pay at Hotel Reception upon Arrival
-                      </td>
-                    </tr>
-                  </table>
-
-                  <!-- Mandatory Check-in Notice -->
-                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FAF8F5; border-radius: 8px; border: 1px solid #EAE4DC;">
-                    <tr>
-                      <td style="padding: 12px 16px; font-size: 11.5px; color: #5C554E; line-height: 1.5;">
-                        <strong style="color: #1A1715;">Check-in Requirement:</strong> Valid Government-issued Photo ID (Aadhaar, Passport, Voter ID) is mandatory for each adult guest at check-in.
-                      </td>
-                    </tr>
-                  </table>
-
-                </td>
-              </tr>
-
-              <!-- Footer -->
-              <tr>
-                <td style="padding: 22px 24px; background-color: #FAF8F5; border-top: 1px solid #EAE4DC; text-align: center; font-size: 11px; color: #7D756E; line-height: 1.6;">
-                  <strong style="color: #1A1715;">Hotel Ambarish Grand Residency by Divine View</strong><br/>
-                  Md Shah Road, Paltan Bazaar, Guwahati, Assam 781008<br/>
-                  Front Desk: <a href="tel:${HOTEL_INFO.phone}" style="color: #9A7228; text-decoration: none; font-weight: 600;">${HOTEL_INFO.phone}</a> &bull; Email: <a href="mailto:${HOTEL_INFO.email}" style="color: #9A7228; text-decoration: none;">${HOTEL_INFO.email}</a>
-                </td>
-              </tr>
-
-            </table>
-          </td>
-        </tr>
-      </table>
-    </body>
-    </html>
-  `;
-
-  try {
-    if (cleanGuestEmail && cleanGuestEmail.includes("@")) {
-      await mailSetup.transporter.sendMail({
-        from: `"${HOTEL_INFO.name}" <${mailSetup.senderEmail}>`,
-        to: cleanGuestEmail,
-        subject: guestSubject,
-        html: confirmedHtml,
-        attachments: emailAttachments,
-      });
-      console.info("[Booking email] Confirmation voucher accepted by SMTP:", safeSubjectRef);
-      return { success: true, delivered: true };
-    }
-  } catch (err: any) {
-    console.warn("[Booking email] Confirmation voucher failed:", safeSubjectRef, err.code ?? "SMTP_UNAVAILABLE");
+  const reference = sanitizeHeader(payload.confirmationNo);
+  const paidOnline = Boolean(payload.paymentId) && ["INSTAMOJO", "RAZORPAY"].includes(payload.paymentMethod ?? "");
+  const provider = payload.paymentMethod === "INSTAMOJO" ? "Instamojo" : "Razorpay";
+  const details: [string, string][] = [
+    ["Booking reference", reference],
+    ["Check-in", payload.checkIn + " at " + HOTEL_INFO.checkInTime],
+    ["Check-out", payload.checkOut + " by " + HOTEL_INFO.checkOutTime],
+    ["Guests", payload.adults + " " + (payload.adults === 1 ? "adult" : "adults") +
+      (payload.children ? ", " + payload.children + " " + (payload.children === 1 ? "child" : "children") : "")],
+  ];
+  for (const room of payload.bookedRooms ?? []) {
+    const plan = room.ratePlanName?.trim() || "";
+    const breakfast = room.ratePlanCode === "CP" || /\bwith breakfast\b|\bbreakfast included\b|\bcontinental plan\b/i.test(plan);
+    const meals = breakfast ? "Breakfast included" : room.ratePlanCode === "EP" || /\broom only\b/i.test(plan) ? "Room only" : plan;
+    details.push(["Room", (room.quantity ?? 1) + " × " + (room.roomName || "Room")]);
+    if (meals) details.push(["Meal plan", meals]);
   }
-  return { success: false, delivered: false };
+  if (!payload.bookedRooms?.length) details.push(["Rooms", String(payload.rooms)]);
+  details.push(["Total", formatCurrencyINR(payload.totalAmount ?? 0, 2)]);
+  details.push(["Payment", paidOnline ? "Paid via " + provider : "Pay at hotel reception"]);
+  if (paidOnline && payload.paymentId) details.push(["Payment reference", payload.paymentId]);
+
+  const emblemPath = path.join(process.cwd(), "public", "images", "ambarish-emblem.jpg");
+  const emblem = fs.existsSync(emblemPath) ? {
+    filename: "ambarish-emblem.jpg", content: fs.readFileSync(emblemPath), cid: "ambarishEmblem",
+  } : null;
+  const address = HOTEL_INFO.address.full;
+  const heading = "Booking confirmation " + reference;
+  try {
+    await mailSetup.transporter.sendMail({
+      from: { name: HOTEL_INFO.name, address: mailSetup.senderEmail },
+      to: { name: "", address: sanitizeHeader(payload.guestEmail) },
+      replyTo: HOTEL_INFO.email,
+      subject: heading + " | Hotel Ambarish",
+      attachments: emblem ? [emblem] : [],
+      text: [
+        HOTEL_INFO.name,
+        heading,
+        "Dear " + payload.guestName + ", your booking is confirmed.",
+        details.map(([label, value]) => label + ": " + value).join("\n"),
+        "Please have your booking reference and a government-issued photo ID available at check-in.",
+        address,
+        "Front desk: " + HOTEL_INFO.phone + " | " + HOTEL_INFO.email,
+      ].join("\n\n"),
+      html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+        <body style="margin:0;padding:20px 12px;background:#fff;color:#222;font:14px/1.5 Arial,sans-serif">
+          <div style="max-width:580px;margin:0 auto">
+            <table width="100%" role="presentation" style="border-bottom:1px solid #bbb;padding-bottom:12px">
+              <tr>${emblem ? '<td width="72" style="vertical-align:middle"><img src="cid:ambarishEmblem" alt="Ambarish" width="56" style="display:block;height:auto"></td>' : ""}
+              <td style="vertical-align:middle"><strong>Hotel Ambarish Grand Residency</strong><br>by Divine View</td></tr>
+            </table>
+            <h1 style="font-size:19px;font-weight:600;margin:18px 0 10px">Booking confirmation</h1>
+            <p style="margin:0 0 14px">Dear ${escapeHtml(payload.guestName)}, your booking is confirmed.</p>
+            <table width="100%" style="border-collapse:collapse;border:1px solid #bbb">
+              ${details.map(([label, value]) => `<tr><th scope="row" width="36%" style="text-align:left;vertical-align:top;padding:7px 9px;background:#f5f5f5;border-bottom:1px solid #ddd">${label}</th><td style="padding:7px 9px;border-bottom:1px solid #ddd">${escapeHtml(value)}</td></tr>`).join("")}
+            </table>
+            <p style="margin:14px 0">Please have your booking reference and a government-issued photo ID available at check-in.</p>
+            <div style="border-top:1px solid #bbb;padding-top:10px;font-size:12px;color:#333">
+              ${escapeHtml(address)}<br>Front desk: <a href="tel:${HOTEL_INFO.phoneRaw}">${HOTEL_INFO.phone}</a> · <a href="mailto:${HOTEL_INFO.email}">${HOTEL_INFO.email}</a>
+            </div>
+          </div>
+        </body></html>`,
+    });
+    console.info("[Booking email] Confirmation voucher accepted by SMTP:", reference);
+    return { success: true, delivered: true };
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? String(error.code) : "SMTP_UNAVAILABLE";
+    console.warn("[Booking email] Confirmation voucher failed:", reference, code);
+    return { success: false, delivered: false };
+  }
+}
+
+export async function sendInstamojoBookingEmails(payload: ReservationEmailPayload, origin: string) {
+  const mailSetup = getBookingMailTransporter();
+  if (!mailSetup) throw new Error("Booking SMTP is not configured");
+  const review = payload.status === "PAYMENT_REVIEW";
+  const reference = sanitizeHeader(payload.confirmationNo);
+  const staffAlert = mailSetup.transporter.sendMail({
+    from: { name: HOTEL_INFO.name, address: mailSetup.senderEmail },
+    to: { name: "Reservations", address: serverConfig.mail.recipient },
+    subject: `${review ? "Instamojo payment needs review" : "New confirmed Instamojo booking"} ${reference}`,
+    text: [
+      review ? "Instamojo reported a successful payment. Reconcile the payment and availability before issuing a voucher."
+        : "Instamojo verified the payment and the website confirmed the booking.",
+      `Reference: ${reference}`,
+      `Stay: ${payload.checkIn} to ${payload.checkOut}`,
+      new URL("/admin/booking-ops?tab=reservations", origin).href,
+    ].join("\n\n"),
+  });
+  const results = await Promise.allSettled(review ? [staffAlert] : [staffAlert, sendGuestConfirmedVoucherEmail(payload)]);
+  if (results.some((result) => result.status === "rejected")) console.warn("[Booking email] Instamojo booking notification failed:", reference);
 }
 
 /**

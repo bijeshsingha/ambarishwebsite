@@ -2,12 +2,13 @@
  * Formatters for currency, dates, and numbers.
  */
 
-export function formatCurrencyINR(amount: number): string {
+export function formatCurrencyINR(amount: number, fractionDigits: 0 | 2 = 0): string {
   if (isNaN(amount) || amount === null || amount === undefined) return "₹0";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : fractionDigits,
+    maximumFractionDigits: fractionDigits,
   }).format(amount);
 }
 

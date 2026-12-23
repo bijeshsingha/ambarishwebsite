@@ -8,7 +8,7 @@ export const bookingLabel = "block text-xs font-semibold uppercase tracking-wide
 export const bookingButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#80642F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#73541E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80642F]";
 export const bookingMoney = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-export function GuestBookingLayout({ step, children }: { step: 1 | 2; children: ReactNode }) {
+export function GuestBookingLayout({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#FAF8F5] pb-16 text-[#1C1917]">
       <nav aria-label="Booking progress" className="border-b border-[#E7E2D9] bg-white px-4 py-3.5 sm:px-6">

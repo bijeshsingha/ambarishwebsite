@@ -4,7 +4,9 @@ import { portalStyles } from "@/app/admin/booking-ops/portal-styles";
 import { HOTEL_INFO, PAY_AT_HOTEL_REQUEST_NOTICE } from "@/data/hotel-info";
 import { catalogBookingMode } from "@/lib/catalog-booking-mode";
 import { catalogPrice, catalogStayLink as stayLink, createCatalogReservation, findBookableRoom, getCatalogReceipt, getCatalogStayOffers, getCatalogPlan as getPlan, readCatalogStay as readStay, type CatalogStay, type MealPlan } from "@/lib/catalog-booking";
+import { catalogPaymentOrigin, openCatalogPayment, resumeCatalogPayment } from "@/lib/catalog-payment";
 import { sendPayAtHotelRequestEmails } from "@/lib/email";
+import { instamojoEnabled } from "@/lib/instamojo";
 import { boundedForm, h, htmlResponse, sameOrigin } from "@/lib/standalone-booking";
 import { BookingProblem, indiaToday } from "@/lib/standalone-booking-core";
 import type { AvailableWebsiteRoom } from "@/lib/website-room-catalog";
@@ -139,13 +141,15 @@ async function receiptPage(preview: boolean, reference: string, token: string) {
   const firstRoom = JSON.parse(String(booking.booked_rooms_json))[0];
   const financial = JSON.parse(String(booking.financial_snapshot_json));
   const pending = booking.status === "PENDING_CONFIRMATION";
-  const title = booking.status === "CONFIRMED" ? "Booking confirmed" : booking.status === "CANCELLED" ? "Booking cancelled" : "Booking request received";
+  const online = booking.payment_method === "INSTAMOJO";
+  const title = booking.status === "CONFIRMED" ? "Booking confirmed" : booking.status === "CANCELLED" ? "Booking cancelled" :
+    online ? "Payment status" : "Booking request received";
   return page(preview, title, pending ? "We received your Pay at Hotel request." : "Your reservation details are below.", `
     ${pending ? `<p class="request-notice" role="status" style="margin-bottom: 16px;"><strong>Awaiting hotel confirmation</strong><span>${h(PAY_AT_HOTEL_REQUEST_NOTICE)}</span></p>` : ""}
     <section class="panel"><header class="panel-heading"><h2>${h(reference)}</h2><p>${h(booking.check_in)} to ${h(booking.check_out)}</p></header>
     <dl class="guest-summary"><div><dt>Room type</dt><dd>${h(firstRoom.roomName)} × ${h(firstRoom.quantity)}</dd></div>
       <div><dt>Guests</dt><dd>${Number(booking.adults) + Number(booking.children)}</dd></div>
-      <div><dt>Payment method</dt><dd>Pay at Hotel</dd></div>
+      <div><dt>Payment method</dt><dd>${online ? "Instamojo" : "Pay at Hotel"}</dd></div>
       <div class="guest-total"><dt>Total</dt><dd>${money.format(financial.totalAmount)}</dd></div>
       ${preview ? '<div><a class="button" href="/admin/booking-ops?tab=reservations">Open test staff portal</a><a class="button button-subtle" href="/booking">Start another test</a></div>' : ""}
     </dl></section>`);
@@ -186,9 +190,33 @@ export async function POST(request: Request) {
     const token = val("token");
     const guestName = val("name");
     const guestEmail = val("email");
-    const { reference, requestedRoomName } = await createCatalogReservation({ ...stay, token, roomId: val("room"), plan: getPlan(form.get("plan")), promoCode: val("promo"),
-      expectedTotalPaise: /^\d+$/.test(val("total")) ? Number(val("total")) : -1, name: guestName, email: guestEmail,
-      phone: val("phone").replace(/[\s-]/g, ""), notes: val("notes"), agreed: val("agreed") === "yes" }, preview);
+    const online = val("payment") === "INSTAMOJO";
+    const paymentOrigin = online ? catalogPaymentOrigin(request) : null;
+    if (online && (!instamojoEnabled() || !paymentOrigin)) throw new BookingProblem("Online payment is currently unavailable. Choose Pay at Hotel.");
+    const totalPaise = /^\d+$/.test(val("total")) ? Number(val("total")) : -1;
+    const { reference, requestedRoomName, expiresAt } = await createCatalogReservation({ ...stay, token, roomId: val("room"), plan: getPlan(form.get("plan")), promoCode: val("promo"),
+      expectedTotalPaise: totalPaise, name: guestName, email: guestEmail,
+      phone: val("phone").replace(/[\s-]/g, ""), notes: val("notes"), agreed: val("agreed") === "yes",
+      city: val("city"), state: val("state"), company: val("company"), gstin: val("gstin").toUpperCase(), corporate: val("corporate") === "yes",
+    }, preview, online ? "INSTAMOJO" : "PAY_AT_HOTEL");
+    const location = `/booking/confirmation/${reference}`;
+    const secure = url.protocol === "https:" ? "; Secure" : "";
+    const receiptCookie = `amb_guest_receipt=${token}; Path=${location}; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}`;
+
+    if (online && paymentOrigin) {
+      const paymentUrl = requestedRoomName
+        ? await openCatalogPayment({ token, reference, totalPaise, guestName, guestEmail, expiresAt, origin: paymentOrigin })
+        : await resumeCatalogPayment(reference, token);
+      const response = paymentUrl
+        ? page(preview, "Continue to Instamojo", "Your room is held while you complete payment. Your booking is confirmed once Instamojo verifies the payment.", `
+          <a class="button" href="${h(paymentUrl)}" rel="noopener noreferrer">Continue to Instamojo</a>
+          <a class="button button-subtle" href="${h(location)}">Check booking status</a>`)
+        : new Response(null, { status: 303, headers: { Location: location, "Cache-Control": "no-store" } });
+      response.headers.append("Set-Cookie", receiptCookie);
+      response.headers.append("Set-Cookie", `amb_checkout_token=${token}; Path=/booking/instamojo/return/${reference}; HttpOnly; SameSite=Lax; Max-Age=86400${secure}`);
+      return response;
+    }
+
     if (mode === "live" && requestedRoomName) {
       after(async () => {
         try {
@@ -200,6 +228,9 @@ export async function POST(request: Request) {
         }
       });
     }
+    if (val("voucher") === "full") return new Response(null, { status: 303, headers: {
+      Location: location, "Cache-Control": "no-store", "Set-Cookie": receiptCookie,
+    } });
     return new Response(null, { status: 303, headers: { Location: `/checkout?${new URLSearchParams({ reference, token })}`, "Cache-Control": "no-store" } });
   } catch (error) {
     return errorPage(preview, error, stayLink("/checkout", stay, { room: val("room"), plan: val("plan"), promo: val("promo") }));

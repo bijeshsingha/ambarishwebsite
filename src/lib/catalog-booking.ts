@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { validateAndApplyPromo } from "@/data/promos";
 import { nextNeonReservationReference, withNeonTx } from "@/lib/booking-store";
 import { calculateRoomGST } from "@/lib/gst";
+import { INSTAMOJO_HOLD_TTL_MS, INSTAMOJO_LINK_TTL_MS } from "@/lib/instamojo";
 import { BookingProblem, indiaToday, lockInventory, nightsBetween, validRequestStay } from "@/lib/standalone-booking-core";
 import { getCatalogRoomAvailability, RETIRED_WEBSITE_ROOM_TYPE_ID, type WebsiteRoom } from "@/lib/website-room-catalog";
 
@@ -90,67 +91,103 @@ export function findBookableRoom(rooms: (WebsiteRoom & { available: number })[],
   return room;
 }
 
-const tokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const hashToken = (value: string) => createHash("sha256").update(value).digest("hex");
+export const catalogTokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const hashCatalogToken = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export type CatalogReservationInput = CatalogStay & {
   roomId: string; token: string; plan: MealPlan; promoCode: string; expectedTotalPaise: number;
   name: string; email: string; phone: string; notes: string; agreed: boolean;
+  city?: string; state?: string; company?: string; gstin?: string; corporate?: boolean;
 };
 
-export async function createCatalogReservation(booking: CatalogReservationInput, preview: boolean) {
+export async function createCatalogReservation(booking: CatalogReservationInput, preview: boolean, paymentMethod: "PAY_AT_HOTEL" | "INSTAMOJO" = "PAY_AT_HOTEL") {
   validateCatalogStay(booking);
-  if (!booking.agreed || !tokenPattern.test(booking.token) || !booking.name || booking.name.length > 120 ||
+  if (!booking.agreed || !catalogTokenPattern.test(booking.token) || !booking.name || booking.name.length > 120 ||
       booking.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email) ||
-      !/^\+?\d{10,15}$/.test(booking.phone) || booking.notes.length > 500) {
+      !/^\+?\d{10,15}$/.test(booking.phone) || booking.notes.length > 500 ||
+      (booking.city?.length ?? 0) > 80 || (booking.state?.length ?? 0) > 80 ||
+      (booking.company?.length ?? 0) > 120 || (booking.corporate && !booking.company) ||
+      (booking.gstin && !/^[0-9A-Z]{15}$/.test(booking.gstin))) {
     throw new BookingProblem("Check the guest details and accept the booking terms.");
   }
 
   return withNeonTx(async (client) => {
     await lockInventory(client);
-    const tokenHash = hashToken(booking.token);
+    const tokenHash = hashCatalogToken(booking.token);
     const previous = (await client.query(
-      "SELECT booking_reference FROM amb_reservations WHERE checkout_id = $1 AND lookup_token_hash = $2",
+      "SELECT booking_reference, payment_method FROM amb_reservations WHERE checkout_id = $1 AND lookup_token_hash = $2",
       [booking.token, tokenHash]
     )).rows[0];
-    if (previous) return { reference: String(previous.booking_reference), requestedRoomName: null };
+    if (previous) {
+      if (previous.payment_method !== paymentMethod) throw new BookingProblem("Open a fresh checkout to change the payment method.");
+      return { reference: String(previous.booking_reference), requestedRoomName: null, expiresAt: 0 };
+    }
 
     const offers = await getCatalogRoomAvailability(client, booking.checkIn, booking.checkOut);
     const room = findBookableRoom(offers, booking.roomId, booking);
     const price = catalogPrice(room, booking, booking.plan, booking.promoCode);
     if (booking.expectedTotalPaise !== price.totalPaise) throw new BookingProblem("The rate changed while you were booking. Review the updated total before submitting again.");
+    const online = paymentMethod === "INSTAMOJO";
+    if (online && price.totalPaise < 1000) throw new BookingProblem("This total is below the online payment minimum. Choose Pay at Hotel.");
     const now = Date.now();
+    const expiresAt = online ? now + INSTAMOJO_LINK_TTL_MS : now;
+    const bookingType = booking.corporate ? "CORPORATE" : "INDIVIDUAL";
     const reference = preview ? `HAGR-T${randomBytes(8).toString("hex").toUpperCase()}` : await nextNeonReservationReference(client);
     const bookedRooms = [{ roomTypeId: room.id, roomName: room.name, ratePlanCode: booking.plan, ratePlanName: planNames[booking.plan], quantity: booking.quantity,
       pricePerNight: room.nightlyRatePaise / 100, inventorySource: CATALOG_INVENTORY_SOURCE }];
     const financial = { baseAmount: price.subtotalPaise / 100, discountAmount: price.discountPaise / 100, taxAmount: price.taxPaise / 100,
-      totalAmount: price.totalPaise / 100, extraPaxAmount: price.extraPaise / 100, currency: "INR", promoCode: price.promoCode };
+      totalAmount: price.totalPaise / 100, roomAmount: price.roomPaise / 100,
+      breakfastAmount: price.breakfastPaise / 100, extraPaxAmount: price.extraPaise / 100, currency: "INR", promoCode: price.promoCode };
     await client.query(`
       INSERT INTO amb_checkout_sessions (id, token_hash, check_in, check_out, adults, children, rooms, status,
-        subtotal_paise, discount_paise, tax_paise, total_paise, promo_code, expires_at, created_at, updated_at)
-      VALUES ($1,$2,$3::date,$4::date,$5,$6,$7,'CONFIRMED',$8,$9,$10,$11,$12,$13,$13,$13)
+        subtotal_paise, discount_paise, tax_paise, total_paise, promo_code, expires_at, created_at, updated_at, booking_type)
+      VALUES ($1,$2,$3::date,$4::date,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15,$16)
     `, [booking.token, tokenHash, booking.checkIn, booking.checkOut, booking.adults, booking.children, booking.quantity,
-      price.subtotalPaise, price.discountPaise, price.taxPaise, price.totalPaise, price.promoCode, now]);
+      online ? "AWAITING_PAYMENT" : "CONFIRMED", price.subtotalPaise, price.discountPaise, price.taxPaise,
+      price.totalPaise, price.promoCode, expiresAt, now, bookingType]);
     await client.query(`
       INSERT INTO amb_checkout_items (checkout_id, room_type_id, rate_plan_code, quantity, unit_price_paise, tax_rate_bps)
       VALUES ($1,$2,$3,$4,$5,$6)
     `, [booking.token, room.id, booking.plan, booking.quantity, room.nightlyRatePaise, Math.round(price.taxRate * 10_000)]);
     await client.query(`
       INSERT INTO amb_reservations (id, booking_reference, checkout_id, lookup_token_hash, status, check_in, check_out,
-        guest_name, guest_email, guest_phone, special_requests, payment_method, financial_snapshot_json, booked_rooms_json, pms_status, created_at, updated_at)
-      VALUES ($1,$2,$1,$3,'PENDING_CONFIRMATION',$4::date,$5::date,$6,$7,$8,$9,'PAY_AT_HOTEL',$10,$11,$12,$13,$13)
-    `, [booking.token, reference, tokenHash, booking.checkIn, booking.checkOut, booking.name, booking.email, booking.phone, booking.notes || null,
-      JSON.stringify(financial), JSON.stringify(bookedRooms), preview ? "PREVIEW" : "PENDING", now]);
-    return { reference, requestedRoomName: room.name };
+        guest_name, guest_email, guest_phone, special_requests, payment_method, financial_snapshot_json, booked_rooms_json,
+        pms_status, created_at, updated_at, guest_city, guest_state, company_name, guest_gstin, booking_type)
+      VALUES ($1,$2,$1,$3,$4,$5::date,$6::date,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15,$16,$17,$18,$19,$20)
+    `, [booking.token, reference, tokenHash, online ? "AWAITING_PAYMENT" : "PENDING_CONFIRMATION",
+      booking.checkIn, booking.checkOut, booking.name, booking.email, booking.phone, booking.notes || null, paymentMethod,
+      JSON.stringify(financial), JSON.stringify(bookedRooms), preview ? "PREVIEW" : "PENDING", now,
+      booking.city || null, booking.state || null, booking.company || null, booking.gstin || null, bookingType]);
+
+    if (online) {
+      await client.query(`
+        INSERT INTO amb_payments (checkout_id, provider, amount_paise, status, created_at, updated_at)
+        VALUES ($1,'INSTAMOJO',$2,'CREATING',$3,$3)
+      `, [booking.token, price.totalPaise, now]);
+      await client.query(`
+        INSERT INTO amb_inventory_holds (checkout_id, room_type_id, room_slug, stay_date, quantity, status, expires_at, created_at)
+        SELECT $1,$2,$2,$3::date + n,$4,'ACTIVE',$5,$6 FROM generate_series(0,$7::integer) AS night(n)
+      `, [booking.token, room.id, booking.checkIn, booking.quantity, now + INSTAMOJO_HOLD_TTL_MS, now, price.nights - 1]);
+    }
+    return { reference, requestedRoomName: room.name, expiresAt };
   });
 }
 
+type CatalogReceipt = {
+  status: string; check_in: string; check_out: string; booked_rooms_json: string; financial_snapshot_json: string;
+  guest_name: string; guest_phone: string; guest_email: string; company_name: string | null;
+  guest_gstin: string | null; special_requests: string | null; booking_type: string;
+  payment_method: string; payment_id: string | null; adults: number; children: number; rooms: number; promo_code: string | null;
+};
+
 export async function getCatalogReceipt(reference: string, token: string) {
-  if (!/^HAGR-[0-9A-Z]+$/.test(reference) || !tokenPattern.test(token)) return null;
+  if (!/^HAGR-[0-9A-Z]+$/.test(reference) || !catalogTokenPattern.test(token)) return null;
   const result = await withNeonTx((client) => client.query(`
-    SELECT r.status, r.check_in::text, r.check_out::text, r.booked_rooms_json, r.financial_snapshot_json, c.adults, c.children
+    SELECT r.status, r.check_in::text, r.check_out::text, r.booked_rooms_json, r.financial_snapshot_json,
+           r.guest_name, r.guest_phone, r.guest_email, r.company_name, r.guest_gstin, r.special_requests, r.booking_type,
+           r.payment_method, r.payment_id, c.adults, c.children, c.rooms, c.promo_code
     FROM amb_reservations r JOIN amb_checkout_sessions c ON c.id = r.checkout_id
     WHERE r.booking_reference = $1 AND r.lookup_token_hash = $2
-  `, [reference, hashToken(token)]));
-  return result.rows[0] ?? null;
+  `, [reference, hashCatalogToken(token)]));
+  return (result.rows[0] as CatalogReceipt | undefined) ?? null;
 }

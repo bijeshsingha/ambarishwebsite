@@ -73,6 +73,7 @@ export function portalMessage(title: string, message: string, status: number, he
 function statusPill(status: unknown) {
   const value = String(status ?? "").toUpperCase();
   if (value === "PENDING_CONFIRMATION" || value === "PENDING") return '<span class="pill pill-attention">Awaiting confirmation</span>';
+  if (value === "PAYMENT_REVIEW") return '<span class="pill pill-attention">Payment needs review</span>';
   if (value === "CONFIRMED") return '<span class="pill pill-positive">Confirmed</span>';
   if (value === "CANCELLED") return '<span class="pill pill-closed">Cancelled</span>';
   if (value === "DECLINED") return '<span class="pill pill-closed">Declined</span>';
@@ -91,7 +92,7 @@ function webReservation(booking: BookingRow) {
   const payment = String(booking.payment_method ?? "");
   const paymentLabels: Record<string, string> = { INSTAMOJO: "Instamojo", RAZORPAY: "Razorpay", PAY_AT_HOTEL: "Pay at hotel" };
   const canConfirm = booking.status === "PENDING_CONFIRMATION";
-  const canCancel = canConfirm || booking.status === "CONFIRMED";
+  const canCancel = canConfirm || (booking.status === "CONFIRMED" && booking.payment_method !== "INSTAMOJO");
   const actions = canCancel ? `<form class="reservation-actions" method="post">
     <input type="hidden" name="kind" value="web_status">
     <input type="hidden" name="ref" value="${h(booking.booking_reference)}">

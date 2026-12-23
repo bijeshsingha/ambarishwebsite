@@ -88,7 +88,8 @@ async function view({ tab = "inventory", message, status = 200, selection, draft
         dashboard.webReservations = (await c.query(`
           SELECT booking_reference, status, check_in::text, check_out::text, guest_name, guest_email, guest_phone,
                  payment_method, payment_id, financial_snapshot_json, booked_rooms_json
-          FROM amb_reservations ORDER BY (status='PENDING_CONFIRMATION') DESC, created_at DESC LIMIT 100
+          FROM amb_reservations WHERE status NOT IN ('AWAITING_PAYMENT','PAYMENT_FAILED')
+          ORDER BY (status IN ('PENDING_CONFIRMATION','PAYMENT_REVIEW')) DESC, created_at DESC LIMIT 100
         `)).rows;
       } else {
         dashboard.roomTypes = await getWebsiteRooms(c);
@@ -179,6 +180,9 @@ export async function POST(r: Request) {
         ).rows[0] as any;
         if (!resRow) throw new BookingProblem("Reservation not found.");
         if (resRow.status === nextStatus) return null;
+        if (resRow.payment_method === "INSTAMOJO") {
+          throw new BookingProblem("Manage paid Instamojo bookings with the hotel’s payment team.");
+        }
 
         const bookedRooms = JSON.parse(resRow.booked_rooms_json || "[]");
         const financial = JSON.parse(resRow.financial_snapshot_json || "{}");
