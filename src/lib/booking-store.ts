@@ -63,6 +63,11 @@ async function initSchema(c: Queryable): Promise<void> {
     CREATE INDEX IF NOT EXISTS amb_web_requests_stay ON amb_web_requests (room_type,status,check_in,check_out);
     CREATE INDEX IF NOT EXISTS amb_web_requests_phone ON amb_web_requests (phone,created_at);
 
+    CREATE TABLE IF NOT EXISTS amb_web_meal_settings (
+      singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+      map_dinner_rate_paise integer CHECK (map_dinner_rate_paise >= 0)
+    );
+
     CREATE TABLE IF NOT EXISTS amb_checkout_sessions (
       id TEXT PRIMARY KEY,
       token_hash TEXT NOT NULL,

@@ -25,7 +25,8 @@ import {
 } from "lucide-react";
 import { ROOMS } from "@/data/rooms";
 import { HOTEL_INFO } from "@/data/hotel-info";
-import { formatCurrencyINR, getTodayDate, getTomorrowDate } from "@/lib/formatters";
+import { WEBSITE_BREAKFAST_OFFER } from "@/data/website-meals";
+import { getTodayDate, getTomorrowDate } from "@/lib/formatters";
 import LightboxModal from "@/components/gallery/LightboxModal";
 import RoomCard from "@/components/rooms/RoomCard";
 
@@ -40,7 +41,6 @@ export default function RoomDetailPage() {
   // Booking Widget State inside room detail
   const [checkIn, setCheckIn] = useState(getTodayDate());
   const [checkOut, setCheckOut] = useState(getTomorrowDate());
-  const [selectedPlan, setSelectedPlan] = useState("EP");
   const [adults, setAdults] = useState(room?.capacity.adults || 2);
   const [roomsCount, setRoomsCount] = useState(1);
 
@@ -63,10 +63,6 @@ export default function RoomDetailPage() {
     }
   };
 
-  const guestsPerRoom = Math.max(1, Math.min(room.capacity.maxGuests, Math.round(adults / roomsCount) || 2));
-  const dynamicPrice = selectedPlan === "CP" ? room.basePrice + (guestsPerRoom * 150) : room.basePrice;
-  const isCapacityExceeded = adults > roomsCount * room.capacity.maxGuests;
-
   const galleryItems = room.images.map((imgSrc, i) => ({
     id: `room-img-${i}`,
     title: `${room.name} - View ${i + 1}`,
@@ -77,7 +73,6 @@ export default function RoomDetailPage() {
     caption: `${room.name} - Hotel Ambarish Grand Residency by Divine View`,
   }));
 
-  const activeRatePlan = room.ratePlans.find((p) => p.code === selectedPlan) || room.ratePlans[0];
   const relatedRooms = ROOMS.filter((r) => r.id !== room.id).slice(0, 2);
 
   return (
@@ -176,44 +171,9 @@ export default function RoomDetailPage() {
 
             {/* Booking Box */}
             <div className="p-6 rounded-2xl bg-[#FFFFFF] border border-[#0C0B0B]/10 space-y-5 shadow-xl">
-              <div className="flex justify-between items-baseline hairline-b pb-3">
-                <span className="text-xs text-[#7A7067] uppercase tracking-wider">Tariff</span>
-                <span className="font-serif text-2xl text-[#B4872F]">
-                  {formatCurrencyINR(dynamicPrice)}
-                  <span className="text-[11px] font-sans font-light text-[#7A7067] ml-1">/ night + GST</span>
-                </span>
-              </div>
-
-              {/* Rate Plan Select */}
-              <div className="space-y-2">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-[#B4872F] block">
-                  Select meal plan:
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {room.ratePlans.map((plan) => {
-                    const planTariff = plan.code === "CP" ? room.basePrice + (guestsPerRoom * 150) : room.basePrice;
-                    return (
-                      <button
-                        key={plan.id}
-                        type="button"
-                        onClick={() => setSelectedPlan(plan.code)}
-                        className={`p-3 rounded-xl text-left border transition-all ${
-                          selectedPlan === plan.code
-                            ? "bg-[#F5EBDD] border-[#8F6B2A] text-[#0C0B0B] ring-1 ring-[#8F6B2A]"
-                            : "bg-[#FFFFFF] border-[#0C0B0B]/10 text-[#3D3734] hover:border-[#0C0B0B]/20"
-                        }`}
-                      >
-                        <span className="block text-xs font-semibold">{plan.code} Plan</span>
-                        <span className="block text-[11px] text-[#B4872F]">
-                          {formatCurrencyINR(planTariff)}/nt
-                        </span>
-                        <span className="text-[9px] text-[#7A7067] block mt-0.5">
-                          {plan.code === "CP" ? `Incl. ${guestsPerRoom} pax breakfast` : "Room only"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="hairline-b space-y-1 pb-3">
+                <h2 className="font-serif text-2xl">Book your stay</h2>
+                <p className="text-sm text-[#73541E]">{WEBSITE_BREAKFAST_OFFER}</p>
               </div>
 
               {/* Dates */}
@@ -272,29 +232,11 @@ export default function RoomDetailPage() {
                 </div>
               </div>
 
-              {/* Capacity Prompt Notice */}
-              {adults > roomsCount * 2 && (
-                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
-                  <p>
-                    <strong>{adults} Adults</strong> in {roomsCount} {roomsCount === 1 ? "room" : "rooms"}: Standard rooms fit 2 adults comfortably. {adults - roomsCount * 2} extra mattress(es) @ ₹500/night will be added (max {room.capacity.maxGuests} pax per room).
-                  </p>
-                  {roomsCount < Math.ceil(adults / room.capacity.maxGuests) && (
-                    <button
-                      type="button"
-                      onClick={() => setRoomsCount(Math.ceil(adults / room.capacity.maxGuests))}
-                      className="text-[11px] font-semibold text-[#8F6B2A] underline"
-                    >
-                      Adjust to {Math.ceil(adults / room.capacity.maxGuests)} Rooms &rarr;
-                    </button>
-                  )}
-                </div>
-              )}
-
               <Link
-                href={`/checkout?room=${room.slug}&plan=${selectedPlan}&checkIn=${checkIn}&checkOut=${checkOut}&rooms=${roomsCount}&adults=${adults}`}
+                href={`/booking?room=${room.slug}&checkIn=${checkIn}&checkOut=${checkOut}&rooms=${roomsCount}&adults=${adults}`}
                 className="w-full py-3.5 px-4 rounded-full btn-heritage-primary text-xs font-bold uppercase tracking-[0.14em] flex items-center justify-center space-x-1.5 transition-all shadow-lg hover:scale-[1.02] active:scale-[0.98]"
               >
-                <span>Proceed to checkout</span>
+                <span>Check availability and rates</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>

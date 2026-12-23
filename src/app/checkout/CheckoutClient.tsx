@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { ArrowUpRight, Building, Calendar, ChevronRight, CreditCard, Lock, ShieldCheck } from "lucide-react";
 import { HOTEL_INFO, PAY_AT_HOTEL_REQUEST_NOTICE } from "@/data/hotel-info";
+import { WEBSITE_MEAL_PLANS, WEBSITE_MEAL_PLAN_CODES, type MealPlan } from "@/data/website-meals";
 import { formatCurrencyINR } from "@/lib/formatters";
-import type { CatalogStay, MealPlan, catalogPrice } from "@/lib/catalog-booking";
+import type { CatalogStay, catalogPrice } from "@/lib/catalog-booking";
 import type { WebsiteRoom } from "@/lib/website-room-catalog";
 
 type Props = {
@@ -16,19 +17,22 @@ type Props = {
   token: string;
   changeRoom: string;
   onlineAvailable: boolean;
+  mapDinnerRatePaise: number | null;
 };
 
-export default function CheckoutClient({ room, stay, price, plan, promo, token, changeRoom, onlineAvailable }: Props) {
+export default function CheckoutClient({ room, stay, price, plan, promo, token, changeRoom, onlineAvailable, mapDinnerRatePaise }: Props) {
   const [paymentMethod, setPaymentMethod] = useState<"INSTAMOJO" | "PAY_AT_HOTEL">("PAY_AT_HOTEL");
+  const [selectedPlan, setSelectedPlan] = useState(plan);
   const [wantsGstInvoice, setWantsGstInvoice] = useState(false);
   const [isB2bBooking, setIsB2bBooking] = useState(false);
   const online = paymentMethod === "INSTAMOJO";
-  const fields = { checkIn: stay.checkIn, checkOut: stay.checkOut, adults: stay.adults, children: stay.children, rooms: stay.quantity, room: room.id, plan };
+  const planChanged = selectedPlan !== plan;
+  const fields = { checkIn: stay.checkIn, checkOut: stay.checkOut, adults: stay.adults, children: stay.children, rooms: stay.quantity, room: room.id };
   const amount = (paise: number) => formatCurrencyINR(paise / 100, 2);
   const charges = [
     ["Room tariff (" + stay.quantity + " × " + price.nights + "N)", price.roomPaise],
     [price.extraGuests + " extra " + (price.extraGuests === 1 ? "guest" : "guests"), price.extraPaise],
-    ["Morning breakfast (" + stay.adults + " × " + price.nights + "N)", price.breakfastPaise],
+    ...(plan === "MAP" ? [[`Dinner (${stay.adults + stay.children} guests × ${price.nights}N)`, price.dinnerPaise] as const] : []),
     ["Promo discount", -price.discountPaise],
     ["Net taxable base", price.subtotalPaise - price.discountPaise],
     ["GST (" + Math.round(price.taxRate * 100) + "%)", price.taxPaise],
@@ -68,7 +72,7 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
               <div className="flex justify-between gap-3 rounded-lg border border-[#E7E2D9] bg-[#FAF8F5] p-3">
                 <div>
                   <p className="font-serif text-sm font-semibold">{stay.quantity} × {room.name}</p>
-                  <p className="mt-0.5 text-[10px] text-[#57534E]">{plan === "CP" ? "Continental Plan (Breakfast Included)" : "European Plan (Room Only)"}</p>
+                  <p className="mt-0.5 text-[10px] text-[#57534E]">{plan} · {WEBSITE_MEAL_PLANS[plan]}</p>
                 </div>
                 <div className="shrink-0 text-right text-xs"><strong>{amount(room.nightlyRatePaise)}</strong><p className="text-[10px] text-[#57534E]">per room / night</p></div>
               </div>
@@ -79,16 +83,24 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
               <div className="flex justify-between gap-2"><dt>Rooms</dt><dd className="font-semibold">{stay.quantity}</dd></div>
               <div className="flex justify-between gap-2"><dt>Guests</dt><dd className="font-semibold">{stay.adults} {stay.adults === 1 ? "Adult" : "Adults"}{stay.children ? ", " + stay.children + (stay.children === 1 ? " Child" : " Children") : ""}</dd></div>
             </dl>
-            <form method="get" action="/checkout" className="space-y-1.5">
+            <form method="get" action="/checkout" className="space-y-2">
               {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+              <label htmlFor="checkout-plan" className="block text-[10px] font-semibold uppercase text-[#8F6B2A]">Meal plan</label>
+              <select id="checkout-plan" name="plan" value={selectedPlan} onChange={(event) => setSelectedPlan(event.target.value as MealPlan)}
+                className="w-full rounded-lg border border-[#E7E2D9] bg-[#FAF8F5] p-2.5 text-sm">
+                {WEBSITE_MEAL_PLAN_CODES.map((code) => <option key={code} value={code} disabled={code === "MAP" && mapDinnerRatePaise === null}>
+                  {code} · {WEBSITE_MEAL_PLANS[code]}
+                </option>)}
+              </select>
               <label htmlFor="checkout-promo" className="block text-[10px] font-semibold uppercase text-[#8F6B2A]">Have a Promo Code?</label>
               <div className="flex gap-1.5">
                 <input id="checkout-promo" name="promo" maxLength={32} placeholder="e.g. DIRECT10" defaultValue={promo} className="w-full min-w-0 rounded-lg border border-[#E7E2D9] bg-[#FAF8F5] p-2.5 text-xs font-bold uppercase" />
-                <button className="btn-heritage-dark shrink-0 rounded-lg px-3.5 text-xs font-semibold uppercase tracking-wider" type="submit">Apply</button>
+                <button className="btn-heritage-dark shrink-0 rounded-lg px-3.5 text-xs font-semibold uppercase tracking-wider" type="submit">Update quote</button>
               </div>
             </form>
             <dl aria-label="Price breakdown" className="space-y-2 border-t border-[#E7E2D9] pt-2 text-xs">
-              {charges.filter(([name, value]) => value || name.startsWith("GST")).map(([name, value]) => (
+              {plan !== "EP" && <div className="flex justify-between gap-3 text-emerald-800"><dt>Complimentary breakfast</dt><dd className="font-semibold">Included</dd></div>}
+              {charges.filter(([name, value]) => value || name.startsWith("GST") || name.startsWith("Dinner")).map(([name, value]) => (
                 <div key={name} className="flex justify-between gap-3"><dt>{name}</dt><dd className="font-semibold">{amount(value)}</dd></div>
               ))}
               <div className="flex items-baseline justify-between gap-3 border-t border-[#E7E2D9] pt-3">
@@ -103,7 +115,7 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
           </div>
         </aside>
         <form action="/checkout" method="post" className="min-w-0 space-y-6 lg:col-span-7 lg:col-start-1 lg:row-start-1">
-          {Object.entries({ ...fields, promo, total: price.totalPaise, token, voucher: "full" }).map(([name, value]) =>
+          {Object.entries({ ...fields, plan, promo, total: price.totalPaise, token, voucher: "full" }).map(([name, value]) =>
             <input key={name} type="hidden" name={name} value={value} />
           )}
           {/* 1. Primary Guest Details */}
@@ -290,7 +302,8 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
               <input type="checkbox" name="agreed" value="yes" required className="mt-0.5 accent-[#80642F]" />
               <span>I agree to the <a href="/policies" className="underline">hotel booking policies</a>.</span>
             </label>
-            <button type="submit" className="btn-heritage-primary flex w-full items-center justify-center gap-2 rounded-lg py-4 text-xs font-semibold">
+            {planChanged && <p className="text-sm text-[#73541E]" role="status">Update your quote to apply the selected meal plan.</p>}
+            <button type="submit" disabled={planChanged} className="btn-heritage-primary flex w-full items-center justify-center gap-2 rounded-lg py-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50">
               {online ? "Continue to Instamojo" : "Send Pay at Hotel request"} · {amount(price.totalPaise)} <ArrowUpRight size={15} aria-hidden="true" />
             </button>
           </section>

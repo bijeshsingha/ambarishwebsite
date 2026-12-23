@@ -26,6 +26,8 @@ type Dashboard = {
   requests: BookingRow[];
   draft?: AllocationDraft;
   roomDraft?: RoomSettingsDraft;
+  mapDinnerRatePaise: number | null;
+  mapDinnerDraft?: string;
   message?: string;
   status: number;
 };
@@ -88,7 +90,7 @@ function webReservation(booking: BookingRow) {
   const financial = readJson<{ totalAmount?: number }>(booking.financial_snapshot_json, {});
   const bookedRooms = readJson<BookingRow[]>(booking.booked_rooms_json, []);
   const rooms = Array.isArray(bookedRooms) ? bookedRooms.filter(Boolean).map((room) =>
-    `${room.quantity || 1} × ${room.roomName || roomName(room.roomTypeId)} (${room.ratePlanCode || "EP"})`).join(", ") : "";
+    `${room.quantity || 1} × ${room.roomName || roomName(room.roomTypeId)} (${room.ratePlanCode || "EP"}${room.ratePlanName ? " · " + room.ratePlanName : ""})`).join(", ") : "";
   const payment = String(booking.payment_method ?? "");
   const paymentLabels: Record<string, string> = { INSTAMOJO: "Instamojo", RAZORPAY: "Razorpay", PAY_AT_HOTEL: "Pay at hotel" };
   const canConfirm = booking.status === "PENDING_CONFIRMATION";
@@ -209,7 +211,7 @@ function legacyAllocations(inventory: InventoryAllocation[]) {
   </details>`;
 }
 
-function roomSettings(rooms: WebsiteRoom[], draft?: RoomSettingsDraft) {
+function roomSettings(rooms: WebsiteRoom[], draft: RoomSettingsDraft | undefined, mapDinnerRatePaise: number | null, mapDinnerDraft?: string) {
   const blocks = rooms.map((room) => {
     const values = draft?.room === room.id ? draft : {
       price: (room.nightlyRatePaise / 100).toFixed(2),
@@ -235,11 +237,30 @@ function roomSettings(rooms: WebsiteRoom[], draft?: RoomSettingsDraft) {
       </form>
     </section>`;
   }).join("");
+  const mapRate = mapDinnerDraft ?? (mapDinnerRatePaise === null ? "" : (mapDinnerRatePaise / 100).toFixed(2));
   return `<p class="settings-help">Rates are per night, before tax. The extra guest charge applies to each person above the included occupancy, up to the room’s guest limit.</p>
-    <div class="settings-grid">${blocks}</div>`;
+    <div class="settings-grid">
+      <section class="panel settings-card meal-settings" aria-labelledby="website-meals-title">
+        <header class="panel-heading">
+          <h2 id="website-meals-title">Website meal plans</h2>
+          <p>EP is room only. CP includes complimentary breakfast on all website room types.</p>
+        </header>
+        <form action="${portalPath}?tab=rooms" method="post" class="settings-form">
+          <input type="hidden" name="kind" value="meal_settings">
+          <div class="field">
+            <label for="map-dinner-rate">MAP dinner supplement (₹ per guest per night)</label>
+            <input id="map-dinner-rate" name="mapDinnerRate" type="number" min="0" step="0.01" inputmode="decimal"
+              value="${h(mapRate)}" aria-describedby="map-dinner-help">
+            <p id="map-dinner-help" class="hint">MAP includes complimentary breakfast and dinner. Leave the rate blank to pause MAP on the website.</p>
+          </div>
+          <button class="button" type="submit">Save meal plan settings</button>
+        </form>
+      </section>
+      ${blocks}
+    </div>`;
 }
 
-export function bookingDashboard({ today, tab, inventory, legacyInventory, roomTypes, webReservations, requests, draft, roomDraft, message, status }: Dashboard) {
+export function bookingDashboard({ today, tab, inventory, legacyInventory, roomTypes, webReservations, requests, draft, roomDraft, mapDinnerRatePaise, mapDinnerDraft, message, status }: Dashboard) {
   const error = status >= 400;
   const labels = { inventory: "Website allocations", rooms: "Room settings", reservations: "Reservations" };
   const navigation = `<nav class="portal-nav" aria-label="Booking operations">${Object.entries(labels).map(([value, label]) =>
@@ -264,6 +285,6 @@ export function bookingDashboard({ today, tab, inventory, legacyInventory, roomT
       </header>
       ${isPreview() ? '<p class="notice" role="status">Local booking test · This portal uses the test database.</p>' : ""}
       ${message ? `<p class="notice${error ? " notice-error" : ""}" role="${error ? "alert" : "status"}">${h(message)}</p>` : ""}
-      ${tab === "inventory" ? inventorySection : tab === "rooms" ? roomSettings(roomTypes, roomDraft) : reservations}
+      ${tab === "inventory" ? inventorySection : tab === "rooms" ? roomSettings(roomTypes, roomDraft, mapDinnerRatePaise, mapDinnerDraft) : reservations}
     </main>`, status, { headers: portalHeaders, allowLocalImages: true });
 }

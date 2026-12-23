@@ -3,19 +3,21 @@
 import { ArrowUpRight, Bed, Minus, Plus, Users } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
+import { WEBSITE_MEAL_PLANS, WEBSITE_MEAL_PLAN_CODES, type MealPlan } from "@/data/website-meals";
 import type { CatalogStay } from "@/lib/catalog-booking";
 import type { AvailableWebsiteRoom } from "@/lib/website-room-catalog";
 
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
 
-export default function CatalogRoomCard({ name, rooms, photos, stay, promo, preferred }: {
+export default function CatalogRoomCard({ name, rooms, photos, stay, promo, preferred, initialPlan, mapDinnerRatePaise }: {
   name: string; rooms: AvailableWebsiteRoom[]; photos: Record<string, string>;
   stay: CatalogStay; promo: string; preferred: string;
+  initialPlan: MealPlan; mapDinnerRatePaise: number | null;
 }) {
   const [roomId, setRoomId] = useState(() => (
     rooms.find((room) => room.id === preferred && room.available > 0) ?? rooms.find((room) => room.available > 0) ?? rooms[0]
   ).id);
-  const [plan, setPlan] = useState("EP");
+  const [plan, setPlan] = useState(initialPlan);
   const [quantity, setQuantity] = useState(stay.quantity);
   const room = rooms.find((candidate) => candidate.id === roomId) ?? rooms[0];
   const maximum = Math.min(10, room.available);
@@ -56,14 +58,20 @@ export default function CatalogRoomCard({ name, rooms, photos, stay, promo, pref
             </div>
           </fieldset>}
           {!soldOut && <fieldset className="space-y-2">
-            <legend className="text-[10px] font-semibold uppercase tracking-wider text-[#73541E]">Select rate plan</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {["EP", "CP"].map((option) => <label key={option} className={
-                "flex cursor-pointer items-center gap-2 rounded-lg border-2 p-2.5 text-sm " +
+            <legend className="text-[10px] font-semibold uppercase tracking-wider text-[#73541E]">Select meal plan</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {WEBSITE_MEAL_PLAN_CODES.map((option) => <label key={option} className={
+                "flex items-start gap-2 rounded-lg border-2 p-2.5 text-sm has-[:disabled]:opacity-60 " +
                 (plan === option ? "border-[#8F6B2A] bg-[#FAF5EB]" : "border-[#E7E2D9] bg-[#FAF8F5]")
               }>
-                <input type="radio" name="plan" value={option} className="shrink-0 accent-[#80642F]" checked={plan === option} onChange={() => setPlan(option)} />
-                {option === "EP" ? "Room only" : "With breakfast"}
+                <input type="radio" name="plan" value={option} className="mt-1 shrink-0 accent-[#80642F]}" checked={plan === option}
+                  disabled={option === "MAP" && mapDinnerRatePaise === null} onChange={() => setPlan(option)} />
+                <span>
+                  <strong className="block">{option}</strong>
+                  <span className="block text-xs">{WEBSITE_MEAL_PLANS[option]}</span>
+                  {option === "MAP" && <span className="mt-1 block text-xs text-[#57534E]">{mapDinnerRatePaise === null
+                    ? "Currently unavailable" : `Dinner +${currency.format(mapDinnerRatePaise / 100)} per guest per night`}</span>}
+                </span>
               </label>)}
             </div>
           </fieldset>}

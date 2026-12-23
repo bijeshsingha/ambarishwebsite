@@ -40,6 +40,23 @@ function parsePaise(value: string) {
   return Number.isInteger(paise) && paise <= 2_147_483_647 ? paise : null;
 }
 
+export async function getMapDinnerRate(client: Queryable) {
+  const { rows } = await client.query("SELECT map_dinner_rate_paise FROM amb_web_meal_settings WHERE singleton");
+  const rate = rows[0]?.map_dinner_rate_paise;
+  return rate == null ? null : Number(rate);
+}
+
+export async function saveMapDinnerRate(client: Queryable, rateInput: string) {
+  const rate = rateInput ? parsePaise(rateInput) : null;
+  if (rateInput && rate === null) throw new BookingProblem("Enter a valid dinner rate in rupees, or leave it blank to pause MAP.");
+
+  await lockInventory(client);
+  await client.query(`
+    INSERT INTO amb_web_meal_settings (singleton, map_dinner_rate_paise) VALUES (true, $1)
+    ON CONFLICT (singleton) DO UPDATE SET map_dinner_rate_paise = excluded.map_dinner_rate_paise
+  `, [rate]);
+}
+
 export async function saveRoomSettings(client: Queryable, draft: RoomSettingsDraft) {
   const price = parsePaise(draft.price);
   const extraPax = parsePaise(draft.extraPax);

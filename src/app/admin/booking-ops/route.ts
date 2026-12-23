@@ -18,7 +18,8 @@ import { calculateNights } from "@/lib/formatters";
 import { CATALOG_INVENTORY_SOURCE } from "@/lib/catalog-booking";
 import { catalogBookingMode } from "@/lib/catalog-booking-mode";
 import {
-  bookedRoomTypeId, getCatalogRoomAvailability, getRoomAllocations, getWebsiteRooms, saveRoomAllocation, saveRoomSettings,
+  bookedRoomTypeId, getCatalogRoomAvailability, getMapDinnerRate, getRoomAllocations, getWebsiteRooms,
+  saveMapDinnerRate, saveRoomAllocation, saveRoomSettings,
   type AllocationDraft, type InventoryAllocation, type RoomSettingsDraft,
 } from "@/lib/website-room-catalog";
 import { bookingDashboard, portalMessage, roomName, type PortalTab } from "./portal-view";
@@ -66,14 +67,16 @@ type ViewOptions = {
   selection?: { room: string; day: string };
   draft?: AllocationDraft;
   roomDraft?: RoomSettingsDraft;
+  mapDinnerDraft?: string;
 };
 
-async function view({ tab = "inventory", message, status = 200, selection, draft, roomDraft }: ViewOptions = {}) {
+async function view({ tab = "inventory", message, status = 200, selection, draft, roomDraft, mapDinnerDraft }: ViewOptions = {}) {
   try {
     const today = indiaToday();
     return await withNeonTx(async (c) => {
       const dashboard = {
-        today, tab, message, status, draft, roomDraft,
+        today, tab, message, status, draft, roomDraft, mapDinnerDraft,
+        mapDinnerRatePaise: null as number | null,
         roomTypes: [] as Awaited<ReturnType<typeof getWebsiteRooms>>,
         inventory: [] as InventoryAllocation[],
         legacyInventory: [] as InventoryAllocation[],
@@ -93,6 +96,7 @@ async function view({ tab = "inventory", message, status = 200, selection, draft
         `)).rows;
       } else {
         dashboard.roomTypes = await getWebsiteRooms(c);
+        if (tab === "rooms") dashboard.mapDinnerRatePaise = await getMapDinnerRate(c);
         if (tab === "inventory") {
           dashboard.inventory = await getRoomAllocations(c, today);
           const previous = (await c.query(`
@@ -126,7 +130,8 @@ export async function GET(r: Request) {
   const saved = query.get("saved");
   return view({
     tab,
-    message: saved === "allocation" ? "Room allocation saved." : saved === "room" ? "Room settings saved." : undefined,
+    message: saved === "allocation" ? "Room allocation saved." : saved === "room" ? "Room settings saved." :
+      saved === "meal" ? "MAP dinner rate updated." : undefined,
     selection: room && day ? { room, day } : undefined,
   });
 }
@@ -145,13 +150,16 @@ export async function POST(r: Request) {
   const kind = val("kind");
   const draft = kind === "room_allocation" ? { room: val("room"), day: val("day"), last: val("last"), capacity: val("capacity") } : undefined;
   const roomDraft = kind === "room_settings" ? { room: val("room"), price: val("price"), extraPax: val("extraPax"), maxGuests: val("maxGuests") } : undefined;
-  const tab = roomDraft ? "rooms" : draft ? "inventory" : "reservations";
+  const mapDinnerDraft = kind === "meal_settings" ? val("mapDinnerRate") : undefined;
+  const tab = roomDraft || mapDinnerDraft !== undefined ? "rooms" : draft ? "inventory" : "reservations";
 
   try {
     if (draft) {
       await withNeonTx((c) => saveRoomAllocation(c, draft));
     } else if (roomDraft) {
       await withNeonTx((c) => saveRoomSettings(c, roomDraft));
+    } else if (mapDinnerDraft !== undefined) {
+      await withNeonTx((c) => saveMapDinnerRate(c, mapDinnerDraft));
     } else if (
       kind === "status" &&
       /^HAGR-W-[0-9A-F]{18}$/.test(val("ref")) &&
@@ -275,7 +283,8 @@ export async function POST(r: Request) {
       status: 303,
       headers: {
         Location: draft ? "/admin/booking-ops?saved=allocation#main" :
-          roomDraft ? "/admin/booking-ops?tab=rooms&saved=room" : "/admin/booking-ops?tab=reservations",
+          roomDraft ? "/admin/booking-ops?tab=rooms&saved=room" :
+          mapDinnerDraft !== undefined ? "/admin/booking-ops?tab=rooms&saved=meal" : "/admin/booking-ops?tab=reservations",
         "Cache-Control": "no-store",
       },
     });
@@ -286,6 +295,7 @@ export async function POST(r: Request) {
       status: e instanceof BookingProblem ? 409 : 503,
       draft,
       roomDraft,
+      mapDinnerDraft,
     });
   }
 }

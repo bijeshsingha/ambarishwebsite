@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, MapPin, Pause, Play } from "lucide-react";
 import BookingBar from "@/components/booking/BookingBar";
+import { WEBSITE_BREAKFAST_OFFER } from "@/data/website-meals";
 
 const HERO_SLIDES = [
   {
@@ -174,7 +175,7 @@ export default function HeroSection() {
           </div>
         </div>
 
-        {/* 100% Workflow-Preserved Booking Form */}
+        <p className="mb-3 rounded-lg bg-black/70 px-3 py-2.5 text-sm font-semibold text-white">{WEBSITE_BREAKFAST_OFFER}</p>
         <BookingBar />
       </div>
     </section>

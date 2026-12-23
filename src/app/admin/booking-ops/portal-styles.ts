@@ -67,6 +67,8 @@ h1 { font-size: clamp(29px, 4vw, 43px); line-height: 1.12; letter-spacing: -.04e
 .allocation-form .button { width: 100%; }
 .settings-help { margin-bottom: 17px; color: var(--muted); }
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.meal-settings { grid-column: 1 / -1; }
+.meal-settings input { max-width: 240px; }
 .settings-form { display: grid; gap: 15px; padding: 18px 22px 21px; }
 .settings-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .settings-form .button { justify-self: start; }

@@ -683,6 +683,7 @@ export async function sendPayAtHotelRequestEmails(payload: {
   checkOut: string;
   roomName: string;
   rooms: number;
+  mealPlan: string;
   origin: string;
 }) {
   const mailSetup = getBookingMailTransporter();
@@ -695,6 +696,7 @@ export async function sendPayAtHotelRequestEmails(payload: {
     ["Check-in", payload.checkIn],
     ["Check-out", payload.checkOut],
     ["Requested rooms", `${payload.rooms} × ${payload.roomName}`],
+    ["Meal plan", payload.mealPlan],
   ];
 
   const from = { name: HOTEL_INFO.name, address: mailSetup.senderEmail };
@@ -768,7 +770,10 @@ export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPa
   for (const room of payload.bookedRooms ?? []) {
     const plan = room.ratePlanName?.trim() || "";
     const breakfast = room.ratePlanCode === "CP" || /\bwith breakfast\b|\bbreakfast included\b|\bcontinental plan\b/i.test(plan);
-    const meals = breakfast ? "Breakfast included" : room.ratePlanCode === "EP" || /\broom only\b/i.test(plan) ? "Room only" : plan;
+    let meals = plan;
+    if (room.ratePlanCode === "MAP") meals ||= "Breakfast and dinner";
+    else if (breakfast && !/\bcomplimentary breakfast\b/i.test(plan)) meals = "Breakfast included";
+    else if (room.ratePlanCode === "EP") meals = "Room only";
     details.push(["Room", (room.quantity ?? 1) + " × " + (room.roomName || "Room")]);
     if (meals) details.push(["Meal plan", meals]);
   }

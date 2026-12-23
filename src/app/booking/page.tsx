@@ -1,5 +1,6 @@
 import CatalogRoomCard from "@/components/booking/CatalogRoomCard";
 import { Calendar } from "lucide-react";
+import { DEFAULT_WEBSITE_MEAL_PLAN, WEBSITE_BREAKFAST_OFFER, type MealPlan } from "@/data/website-meals";
 import {
   bookingButton, bookingInput, bookingLabel, bookingPanel,
   GuestBookingError, GuestBookingLayout, guestBookingQuery, guestRoomPhotos,
@@ -24,9 +25,10 @@ export default async function BookingPage({ searchParams }: { searchParams: Gues
   const requestedRoom = query.get("room") ?? "";
   let stay = readCatalogStay(query);
   let offers: AvailableWebsiteRoom[] = [];
+  let mapDinnerRatePaise: number | null = null;
   let searchError: unknown;
   try {
-    ({ stay, offers } = await getCatalogStayOffers(stay, true));
+    ({ stay, offers, mapDinnerRatePaise } = await getCatalogStayOffers(stay, true));
   } catch (error) {
     searchError = error;
   }
@@ -40,6 +42,8 @@ export default async function BookingPage({ searchParams }: { searchParams: Gues
       Number(right.preferred) - Number(left.preferred),
     );
   const nights = stay.checkIn && stay.checkOut ? nightsBetween(stay.checkIn, stay.checkOut) : 0;
+  const planParam = query.get("plan");
+  const initialPlan: MealPlan = planParam === "EP" || (planParam === "MAP" && mapDinnerRatePaise !== null) ? planParam : DEFAULT_WEBSITE_MEAL_PLAN;
 
   return (
     <GuestBookingLayout step={1}>
@@ -55,9 +59,11 @@ export default async function BookingPage({ searchParams }: { searchParams: Gues
           </p>
         )}
       </div>
+      <p className="mt-4 rounded-lg border border-[#DFD5C0] bg-white px-4 py-3 text-sm font-semibold text-[#73541E]">{WEBSITE_BREAKFAST_OFFER}</p>
 
       <form action="/booking" method="get" className={bookingPanel + " mb-6 mt-4 p-4 sm:p-5"}>
         {requestedRoom && <input type="hidden" name="room" value={requestedRoom} />}
+        {planParam && <input type="hidden" name="plan" value={initialPlan} />}
         <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <label className="min-w-0 space-y-1"><span className={bookingLabel}>Check-in</span><input className={bookingInput} type="date" name="checkIn" min={today} defaultValue={stay.checkIn || today} required /></label>
           <label className="min-w-0 space-y-1"><span className={bookingLabel}>Check-out</span><input className={bookingInput} type="date" name="checkOut" min={today} defaultValue={stay.checkOut} required /></label>
@@ -72,8 +78,9 @@ export default async function BookingPage({ searchParams }: { searchParams: Gues
       {searchError != null ? <GuestBookingError error={searchError} /> : (
         <div className="space-y-5">
           {groups.length === 0 && <p className={bookingPanel + " p-5"}>No room types are available to search.</p>}
-          {groups.map((group) => <CatalogRoomCard key={group.slug + stay.checkIn + stay.checkOut + stay.quantity + requestedRoom}
-            name={group.name} rooms={group.rooms} photos={guestRoomPhotos} stay={stay} promo={promo} preferred={requestedRoom} />)}
+          {groups.map((group) => <CatalogRoomCard key={group.slug + stay.checkIn + stay.checkOut + stay.quantity + requestedRoom + initialPlan}
+            name={group.name} rooms={group.rooms} photos={guestRoomPhotos} stay={stay} promo={promo}
+            preferred={requestedRoom} initialPlan={initialPlan} mapDinnerRatePaise={mapDinnerRatePaise} />)}
         </div>
       )}
     </GuestBookingLayout>
