@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Building, Calendar, ChevronRight, CreditCard, Lock, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Building, Calendar, CreditCard, ShieldCheck } from "lucide-react";
 import { HOTEL_INFO, PAY_AT_HOTEL_REQUEST_NOTICE } from "@/data/hotel-info";
 import { WEBSITE_MEAL_PLANS, WEBSITE_MEAL_PLAN_CODES, type MealPlan } from "@/data/website-meals";
 import { formatCurrencyINR } from "@/lib/formatters";
 import type { CatalogStay, catalogPrice } from "@/lib/catalog-booking";
-import type { WebsiteRoom } from "@/lib/website-room-catalog";
+import { bookingInput, bookingLabel, bookingPanel } from "@/components/booking/booking-styles";
 
 type Props = {
-  room: WebsiteRoom;
   stay: CatalogStay;
   price: ReturnType<typeof catalogPrice>;
   plan: MealPlan;
@@ -20,85 +19,64 @@ type Props = {
   mapDinnerRatePaise: number | null;
 };
 
-export default function CheckoutClient({ room, stay, price, plan, promo, token, changeRoom, onlineAvailable, mapDinnerRatePaise }: Props) {
+export default function CheckoutClient({ stay, price, plan, promo, token, changeRoom, onlineAvailable, mapDinnerRatePaise }: Props) {
   const [paymentMethod, setPaymentMethod] = useState<"INSTAMOJO" | "PAY_AT_HOTEL">("PAY_AT_HOTEL");
   const [selectedPlan, setSelectedPlan] = useState(plan);
   const [wantsGstInvoice, setWantsGstInvoice] = useState(false);
   const [isB2bBooking, setIsB2bBooking] = useState(false);
   const online = paymentMethod === "INSTAMOJO";
   const planChanged = selectedPlan !== plan;
-  const fields = { checkIn: stay.checkIn, checkOut: stay.checkOut, adults: stay.adults, children: stay.children, rooms: stay.quantity, room: room.id };
+  const fields = {
+    checkIn: stay.checkIn, checkOut: stay.checkOut, adults: stay.adults, children: stay.children, rooms: price.quantity,
+    selection: price.lines.map(({ room, quantity }) => `${room.id}:${quantity}`).join(","),
+  };
   const amount = (paise: number) => formatCurrencyINR(paise / 100, 2);
   const charges = [
-    ["Room tariff (" + stay.quantity + " × " + price.nights + "N)", price.roomPaise],
+    ["Room charges", price.roomPaise],
     [price.extraGuests + " extra " + (price.extraGuests === 1 ? "guest" : "guests"), price.extraPaise],
     ...(plan === "MAP" ? [[`Dinner (${stay.adults + stay.children} guests × ${price.nights}N)`, price.dinnerPaise] as const] : []),
     ["Promo discount", -price.discountPaise],
-    ["Net taxable base", price.subtotalPaise - price.discountPaise],
-    ["GST (" + Math.round(price.taxRate * 100) + "%)", price.taxPaise],
+    ["GST", price.taxPaise],
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] pb-24 text-[#1C1917]">
-      <nav aria-label="Booking progress" className="border-b border-[#E7E2D9] bg-white px-4 py-3.5 sm:px-6">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <a href={changeRoom} className="flex items-center gap-1.5 font-semibold text-emerald-800 hover:underline">
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-100" aria-hidden>✓</span> Rooms Selected
-            </a>
-            <ChevronRight className="h-4 w-4 text-[#78716C]" aria-hidden="true" />
-            <span aria-current="step" className="flex items-center gap-1.5 font-semibold text-[#8F6B2A]">
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#8F6B2A] text-white" aria-hidden>2</span> Guest Details
-            </span>
-            <ChevronRight className="hidden h-4 w-4 text-[#78716C] sm:block" aria-hidden="true" />
-            <span className="hidden items-center gap-1.5 text-[#78716C] sm:flex">
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E7E2D9]" aria-hidden>3</span> Booking Status
-            </span>
-          </div>
-          <span className="hidden items-center gap-2 rounded-lg border border-[#DFD5C0] bg-[#FAF5EB] px-3.5 py-1.5 font-semibold text-[#73541E] md:flex">
-            <Lock aria-hidden="true" size={14} /> Secure Direct Booking
-          </span>
-        </div>
-      </nav>
-      <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8">
-        <aside className="min-w-0 lg:sticky lg:top-24 lg:col-span-5 lg:col-start-8 lg:row-start-1" aria-labelledby="reservation-summary">
-          <div className="space-y-5 rounded-2xl border border-[#E7E2D9] bg-white p-6 shadow-sm sm:p-7">
-            <div className="flex items-center justify-between gap-2 border-b border-[#E7E2D9] pb-3">
-              <h2 id="reservation-summary" className="font-serif text-xl font-medium">Reservation Summary</h2>
-              <a href={changeRoom} className="text-xs font-semibold text-[#8F6B2A] hover:underline">Edit Rooms</a>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-7">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1" aria-labelledby="reservation-summary">
+          <div className={bookingPanel + " space-y-4 p-5 sm:p-6"}>
+            <div className="flex min-h-9 items-start justify-between gap-3 border-b border-[#E7E2D9] pb-3">
+              <h2 id="reservation-summary" className="font-serif text-lg font-medium sm:text-xl">Reservation Summary</h2>
+              <a href={changeRoom} className="shrink-0 pt-0.5 text-sm font-semibold text-[#73541E] hover:underline">Edit rooms</a>
             </div>
-            <div className="space-y-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8F6B2A]">Selected Rooms</p>
-              <div className="flex justify-between gap-3 rounded-lg border border-[#E7E2D9] bg-[#FAF8F5] p-3">
-                <div>
-                  <p className="font-serif text-sm font-semibold">{stay.quantity} × {room.name}</p>
-                  <p className="mt-0.5 text-[10px] text-[#57534E]">{plan} · {WEBSITE_MEAL_PLANS[plan]}</p>
-                </div>
-                <div className="shrink-0 text-right text-xs"><strong>{amount(room.nightlyRatePaise)}</strong><p className="text-[10px] text-[#57534E]">per room / night</p></div>
-              </div>
-            </div>
-            <dl className="space-y-2 border-y border-[#E7E2D9] py-3 text-xs">
+            <ul aria-label="Selected rooms" className="divide-y divide-[#E7E2D9] rounded-lg border border-[#E7E2D9] bg-[#FAF8F5]">
+              {price.lines.map(({ room, quantity }) => (
+                <li key={room.id} className="flex items-baseline justify-between gap-3 px-3 py-2.5">
+                  <p className="text-sm font-semibold">{quantity} × {room.name}</p>
+                  <p className="shrink-0 text-right text-xs"><strong>{amount(room.nightlyRatePaise * quantity)}</strong> / night</p>
+                </li>
+              ))}
+            </ul>
+            <dl className="space-y-2 border-b border-[#E7E2D9] pb-3 text-sm">
               <div className="flex justify-between gap-2"><dt>Dates</dt><dd className="text-right font-semibold">{stay.checkIn} to {stay.checkOut}</dd></div>
               <div className="flex justify-between gap-2"><dt>Duration</dt><dd className="font-semibold">{price.nights} {price.nights === 1 ? "Night" : "Nights"}</dd></div>
-              <div className="flex justify-between gap-2"><dt>Rooms</dt><dd className="font-semibold">{stay.quantity}</dd></div>
+              <div className="flex justify-between gap-2"><dt>Rooms</dt><dd className="font-semibold">{price.quantity}</dd></div>
               <div className="flex justify-between gap-2"><dt>Guests</dt><dd className="font-semibold">{stay.adults} {stay.adults === 1 ? "Adult" : "Adults"}{stay.children ? ", " + stay.children + (stay.children === 1 ? " Child" : " Children") : ""}</dd></div>
             </dl>
             <form method="get" action="/checkout" className="space-y-2">
               {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-              <label htmlFor="checkout-plan" className="block text-[10px] font-semibold uppercase text-[#8F6B2A]">Meal plan</label>
+              <label htmlFor="checkout-plan" className={bookingLabel}>Meal plan for all rooms</label>
               <select id="checkout-plan" name="plan" value={selectedPlan} onChange={(event) => setSelectedPlan(event.target.value as MealPlan)}
-                className="w-full rounded-lg border border-[#E7E2D9] bg-[#FAF8F5] p-2.5 text-sm">
+                className={bookingInput + " text-sm"}>
                 {WEBSITE_MEAL_PLAN_CODES.map((code) => <option key={code} value={code} disabled={code === "MAP" && mapDinnerRatePaise === null}>
                   {code} · {WEBSITE_MEAL_PLANS[code]}
                 </option>)}
               </select>
-              <label htmlFor="checkout-promo" className="block text-[10px] font-semibold uppercase text-[#8F6B2A]">Have a Promo Code?</label>
-              <div className="flex gap-1.5">
+              <label htmlFor="checkout-promo" className={bookingLabel}>Promo code</label>
+              <div className="flex gap-2">
                 <input id="checkout-promo" name="promo" maxLength={32} placeholder="e.g. DIRECT10" defaultValue={promo} className="w-full min-w-0 rounded-lg border border-[#E7E2D9] bg-[#FAF8F5] p-2.5 text-xs font-bold uppercase" />
                 <button className="btn-heritage-dark shrink-0 rounded-lg px-3.5 text-xs font-semibold uppercase tracking-wider" type="submit">Update quote</button>
               </div>
             </form>
-            <dl aria-label="Price breakdown" className="space-y-2 border-t border-[#E7E2D9] pt-2 text-xs">
+            <dl aria-label="Price breakdown" className="space-y-2 border-t border-[#E7E2D9] pt-3 text-sm">
               {plan !== "EP" && <div className="flex justify-between gap-3 text-emerald-800"><dt>Complimentary breakfast</dt><dd className="font-semibold">Included</dd></div>}
               {charges.filter(([name, value]) => value || name.startsWith("GST") || name.startsWith("Dinner")).map(([name, value]) => (
                 <div key={name} className="flex justify-between gap-3"><dt>{name}</dt><dd className="font-semibold">{amount(value)}</dd></div>
@@ -114,24 +92,24 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
             </div>
           </div>
         </aside>
-        <form action="/checkout" method="post" className="min-w-0 space-y-6 lg:col-span-7 lg:col-start-1 lg:row-start-1">
+        <form action="/checkout" method="post" className="grid min-w-0 gap-5 lg:col-start-1 lg:row-start-1">
           {Object.entries({ ...fields, plan, promo, total: price.totalPaise, token, voucher: "full" }).map(([name, value]) =>
             <input key={name} type="hidden" name={name} value={value} />
           )}
           {/* 1. Primary Guest Details */}
-            <div className="bg-[#FFFFFF] p-6 sm:p-8 rounded-2xl border border-[#E7E2D9] shadow-sm space-y-5">
-              <div className="flex items-center justify-between border-b border-[#E7E2D9] pb-3">
-                <h3 className="font-serif text-xl font-medium text-[#1C1917]">
+            <section className={bookingPanel + " space-y-5 p-5 sm:p-6"} aria-labelledby="guest-details-heading">
+              <div className="flex min-h-9 flex-wrap items-start justify-between gap-2 border-b border-[#E7E2D9] pb-3">
+                <h1 id="guest-details-heading" className="font-serif text-xl font-medium text-[#1C1917]">
                   1. Primary Guest Information
-                </h3>
-                <span className="text-[11px] text-[#78716C]">
+                </h1>
+                <span className="pt-0.5 text-xs text-[#57534E]">
                   * Required for hotel check-in
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label htmlFor="guest-name" className="block text-[10px] font-semibold uppercase tracking-wider text-[#8F6B2A]">
+                  <label htmlFor="guest-name" className={bookingLabel}>
                     Full Name (As on Photo ID) *
                   </label>
                   <input
@@ -139,12 +117,12 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
                     required
                     placeholder="Full name"
                     id="guest-name" name="name" autoComplete="name" maxLength={120}
-                    className="w-full p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E7E2D9] text-xs font-semibold text-[#1C1917] focus:outline-none focus:border-[#8F6B2A] uppercase"
+                    className={bookingInput}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="guest-email" className="block text-[10px] font-semibold uppercase tracking-wider text-[#8F6B2A]">
+                  <label htmlFor="guest-email" className={bookingLabel}>
                     Email Address *
                   </label>
                   <input
@@ -152,12 +130,12 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
                     required
                     placeholder="e.g. guest@email.com"
                     id="guest-email" name="email" autoComplete="email" maxLength={200}
-                    className="w-full p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E7E2D9] text-xs font-semibold text-[#1C1917] focus:outline-none focus:border-[#8F6B2A]"
+                    className={bookingInput}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="guest-phone" className="block text-[10px] font-semibold uppercase tracking-wider text-[#8F6B2A]">
+                  <label htmlFor="guest-phone" className={bookingLabel}>
                     Mobile Number *
                   </label>
                   <input
@@ -165,31 +143,31 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
                     required
                     placeholder="e.g. 9876543210"
                     id="guest-phone" name="phone" autoComplete="tel" maxLength={20}
-                    className="w-full p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E7E2D9] text-xs font-semibold text-[#1C1917] focus:outline-none focus:border-[#8F6B2A]"
+                    className={bookingInput}
                   />
                 </div>
 
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label htmlFor="guest-city" className="block text-[10px] font-semibold uppercase tracking-wider text-[#8F6B2A]">
+                <div className="space-y-1.5">
+                  <label htmlFor="guest-city" className={bookingLabel}>
                     City of Residence
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. GUWAHATI"
+                    placeholder="e.g. Guwahati"
                     id="guest-city" name="city" autoComplete="address-level2" maxLength={80}
-                    className="w-full p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E7E2D9] text-xs font-semibold text-[#1C1917] focus:outline-none focus:border-[#8F6B2A] uppercase"
+                    className={bookingInput}
                   />
                 </div>
 
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label htmlFor="guest-state" className="block text-[10px] font-semibold uppercase tracking-wider text-[#8F6B2A]">
+                <div className="space-y-1.5">
+                  <label htmlFor="guest-state" className={bookingLabel}>
                     State
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. ASSAM"
+                    placeholder="e.g. Assam"
                     id="guest-state" name="state" autoComplete="address-level1" maxLength={80}
-                    className="w-full p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E7E2D9] text-xs font-semibold text-[#1C1917] focus:outline-none focus:border-[#8F6B2A] uppercase"
+                    className={bookingInput}
                   />
                 </div>
               </div>
@@ -256,20 +234,20 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
                   </div>
                 )}
               </div>
-            </div>
+            </section>
 
             {/* 2. Special Requests */}
-            <div className="bg-[#FFFFFF] p-6 sm:p-8 rounded-2xl border border-[#E7E2D9] shadow-sm space-y-4">
-              <h3 className="font-serif text-xl font-medium text-[#1C1917] border-b border-[#E7E2D9] pb-3">
+            <section className={bookingPanel + " space-y-4 p-5 sm:p-6"}>
+              <h2 className="font-serif text-xl font-medium text-[#1C1917] border-b border-[#E7E2D9] pb-3">
                 2. Special Requests &amp; Arrival Notes
-              </h3>
+              </h2>
               <div className="space-y-2 text-xs">
                 <label htmlFor="guest-notes" className="block text-[10px] font-semibold uppercase tracking-wider text-[#8F6B2A]">
                   Estimated Arrival Time or Requests
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="e.g. Free 5 AM Early Check-in requested, quiet room on higher floor, train arrival time..."
+                  placeholder="Estimated arrival time or room preferences"
                   id="guest-notes" name="notes" autoComplete="off" maxLength={500}
                   className="w-full p-3 rounded-lg bg-[#FAF8F5] border border-[#E7E2D9] text-xs font-normal text-[#1C1917] focus:outline-none focus:border-[#8F6B2A]"
                 />
@@ -277,8 +255,9 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
                   Special requests are subject to availability upon check-in. Our 24/7 reception desk will note your preferences.
                 </p>
               </div>
-            </div>
-<section className="space-y-5 rounded-2xl border border-[#E7E2D9] bg-white p-6 shadow-sm sm:p-8" aria-labelledby="payment-heading">
+            </section>
+
+          <section className={bookingPanel + " space-y-5 p-5 sm:p-6"} aria-labelledby="payment-heading">
             <h2 id="payment-heading" className="border-b border-[#E7E2D9] pb-3 font-serif text-xl font-medium">3. Payment Method</h2>
             <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <legend className="sr-only">Select payment method</legend>
@@ -309,6 +288,5 @@ export default function CheckoutClient({ room, stay, price, plan, promo, token, 
           </section>
         </form>
       </div>
-    </div>
   );
 }

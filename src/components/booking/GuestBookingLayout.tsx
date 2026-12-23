@@ -2,17 +2,13 @@ import { ChevronRight, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { BookingProblem } from "@/lib/standalone-booking-core";
 
-export const bookingPanel = "rounded-2xl border border-[#E7E2D9] bg-white shadow-sm";
-export const bookingInput = "block min-w-0 w-full rounded-lg border border-[#E7E2D9] bg-[#FAF8F5] px-3 py-2.5 text-base text-[#1C1917] focus:border-[#8F6B2A] focus:outline-none";
-export const bookingLabel = "block text-xs font-semibold uppercase tracking-wider text-[#73541E]";
-export const bookingButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#80642F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#73541E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80642F]";
-export const bookingMoney = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+export { bookingButton, bookingInput, bookingLabel, bookingMoney, bookingPanel } from "./booking-styles";
 
 export function GuestBookingLayout({ step, children }: { step: 1 | 2 | 3; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#FAF8F5] pb-16 text-[#1C1917]">
-      <nav aria-label="Booking progress" className="border-b border-[#E7E2D9] bg-white px-4 py-3.5 sm:px-6">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 text-xs">
+      <nav aria-label="Booking progress" className="border-b border-[#E7E2D9] bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 text-xs sm:px-6 lg:px-8">
           <ol className="flex items-center gap-2 sm:gap-3">
             {["Select Rooms & Rates", "Guest Details", "Request Status"].map((label, index) => (
               <li key={label} aria-current={step === index + 1 ? "step" : undefined} className="flex items-center gap-1.5 text-[#78716C] aria-[current=step]:font-semibold aria-[current=step]:text-[#73541E]">

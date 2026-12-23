@@ -1,95 +1,50 @@
 "use client";
 
-import { ArrowUpRight, Bed, Minus, Plus, Users } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
-import { WEBSITE_MEAL_PLANS, WEBSITE_MEAL_PLAN_CODES, type MealPlan } from "@/data/website-meals";
-import type { CatalogStay } from "@/lib/catalog-booking";
+import { Minus, Plus } from "lucide-react";
+import { bookingMoney, bookingPanel } from "./booking-styles";
 import type { AvailableWebsiteRoom } from "@/lib/website-room-catalog";
 
-const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
-
-export default function CatalogRoomCard({ name, rooms, photos, stay, promo, preferred, initialPlan, mapDinnerRatePaise }: {
-  name: string; rooms: AvailableWebsiteRoom[]; photos: Record<string, string>;
-  stay: CatalogStay; promo: string; preferred: string;
-  initialPlan: MealPlan; mapDinnerRatePaise: number | null;
+export default function CatalogRoomCard({ name, rooms, photo, quantities, roomLimitReached, onQuantity }: {
+  name: string; rooms: AvailableWebsiteRoom[]; photo?: string;
+  quantities: Record<string, number>; roomLimitReached: boolean;
+  onQuantity: (id: string, quantity: number) => void;
 }) {
-  const [roomId, setRoomId] = useState(() => (
-    rooms.find((room) => room.id === preferred && room.available > 0) ?? rooms.find((room) => room.available > 0) ?? rooms[0]
-  ).id);
-  const [plan, setPlan] = useState(initialPlan);
-  const [quantity, setQuantity] = useState(stay.quantity);
-  const room = rooms.find((candidate) => candidate.id === roomId) ?? rooms[0];
-  const maximum = Math.min(10, room.available);
-  const soldOut = maximum === 0;
-  const fits = quantity <= maximum && stay.adults + stay.children <= room.maxGuests * quantity;
-  const photo = photos[room.id];
-  const stayFields = { checkIn: stay.checkIn, checkOut: stay.checkOut, adults: stay.adults, children: stay.children, room: room.id, promo };
-
-  return <article className="overflow-hidden rounded-2xl border-2 border-[#E7E2D9] bg-white shadow-sm">
-    <div className={"grid grid-cols-1 " + (photo ? "lg:grid-cols-12" : "")}>
-      {photo && <div className="relative aspect-[16/10] min-h-[220px] bg-[#F4EFE6] lg:col-span-5 lg:aspect-auto">
-        <Image src={photo} alt={room.name} fill sizes="(max-width: 1024px) 100vw, 40vw" className="object-cover" />
-      </div>}
-      <div className={"min-w-0 space-y-4 p-5 sm:p-6 " + (photo ? "lg:col-span-7" : "")}>
-        <div>
-          <h2 className="font-serif text-2xl font-medium">{name}</h2>
-          <p className="mt-1 text-sm text-[#57534E]"><strong className="text-[#73541E]">{currency.format(room.nightlyRatePaise / 100)}</strong> per room per night</p>
-        </div>
-        <div className="flex flex-wrap gap-3 border-y border-[#E7E2D9] py-2 text-sm text-[#44403C]">
-          <span className="flex items-center gap-1.5"><Users aria-hidden="true" size={15} /> Up to {room.maxGuests} guests per room</span>
-          <span>{room.available} available for this stay</span>
-        </div>
-        <form className="space-y-4" method="get" action="/checkout">
-          {Object.entries(stayFields).map(([field, value]) => <input key={field} name={field} value={value} type="hidden" />)}
-          {rooms.length > 1 && <fieldset className="space-y-2">
-            <legend className="text-[10px] font-semibold uppercase tracking-wider text-[#73541E]">Select bed type</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {rooms.map((variant) => <label key={variant.id} className={
-                "flex min-w-0 items-center gap-2 rounded-lg border-2 p-2.5 text-sm " +
-                (variant.id === room.id ? "border-[#8F6B2A] bg-[#FAF5EB]" : "border-[#E7E2D9] bg-[#FAF8F5]") +
-                (variant.available === 0 ? " text-[#78716C]" : " cursor-pointer")
-              }>
-                <input type="radio" name="bed-choice" className="shrink-0 accent-[#80642F]" value={variant.id} checked={variant.id === room.id}
-                  disabled={variant.available === 0} onChange={() => { setRoomId(variant.id); setQuantity((current) => Math.min(current, variant.available)); }} />
-                <Bed aria-hidden="true" className="hidden shrink-0 sm:block" size={16} />
-                <span>{variant.name}<span className="block text-xs text-[#57534E]">{variant.available} available</span></span>
-              </label>)}
-            </div>
-          </fieldset>}
-          {!soldOut && <fieldset className="space-y-2">
-            <legend className="text-[10px] font-semibold uppercase tracking-wider text-[#73541E]">Select meal plan</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {WEBSITE_MEAL_PLAN_CODES.map((option) => <label key={option} className={
-                "flex items-start gap-2 rounded-lg border-2 p-2.5 text-sm has-[:disabled]:opacity-60 " +
-                (plan === option ? "border-[#8F6B2A] bg-[#FAF5EB]" : "border-[#E7E2D9] bg-[#FAF8F5]")
-              }>
-                <input type="radio" name="plan" value={option} className="mt-1 shrink-0 accent-[#80642F]}" checked={plan === option}
-                  disabled={option === "MAP" && mapDinnerRatePaise === null} onChange={() => setPlan(option)} />
-                <span>
-                  <strong className="block">{option}</strong>
-                  <span className="block text-xs">{WEBSITE_MEAL_PLANS[option]}</span>
-                  {option === "MAP" && <span className="mt-1 block text-xs text-[#57534E]">{mapDinnerRatePaise === null
-                    ? "Currently unavailable" : `Dinner +${currency.format(mapDinnerRatePaise / 100)} per guest per night`}</span>}
-                </span>
-              </label>)}
-            </div>
-          </fieldset>}
-          {!soldOut && <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="space-y-1">
-              <label htmlFor={"quantity-" + room.id} className="text-[10px] font-semibold uppercase tracking-wider text-[#73541E]">Rooms</label>
-              <div className="flex items-center overflow-hidden rounded-lg border border-[#E7E2D9]">
-                <button type="button" aria-label={"Remove one " + room.name} className="px-3 py-2.5 disabled:opacity-40" disabled={quantity <= 1} onClick={() => setQuantity((count) => count - 1)}><Minus size={15} aria-hidden="true" /></button>
-                <input type="number" id={"quantity-" + room.id} name="rooms" readOnly value={quantity} className="w-10 bg-[#FAF8F5] py-1.5 text-center" />
-                <button type="button" aria-label={"Add one " + room.name} className="px-3 py-2.5 disabled:opacity-40" disabled={quantity >= maximum} onClick={() => setQuantity((count) => count + 1)}><Plus size={15} aria-hidden="true" /></button>
-              </div>
-            </div>
-            <button className="btn-heritage-primary inline-flex min-h-11 items-center gap-2 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!fits}>Continue to guest details <ArrowUpRight aria-hidden="true" size={16} /></button>
-          </div>}
-          {soldOut ? <p className="text-sm font-semibold text-[#57534E]">Unavailable for these dates</p> : !fits &&
-            <p className="text-sm text-[#73541E]">{quantity > maximum ? "Fewer rooms are available than requested." : "Add rooms or reduce the guest count."}</p>}
-        </form>
+  return (
+    <article className={bookingPanel + " grid overflow-hidden sm:grid-cols-[minmax(9rem,30%)_minmax(0,1fr)]"}>
+      <div className="relative aspect-[16/8] bg-[#F4EFE6] sm:aspect-auto">
+        {photo && <Image src={photo} alt={name} fill sizes="(max-width: 640px) 100vw, 25vw" className="object-cover" />}
       </div>
-    </div>
-  </article>;
+      <div className="min-w-0 px-4 pb-1 pt-4 sm:px-5 sm:pt-5">
+        <h2 className="font-serif text-xl font-medium sm:text-2xl">{name}</h2>
+        <ul className="mt-3 divide-y divide-[#E7E2D9] border-t border-[#E7E2D9]">
+          {rooms.map((room) => {
+            const quantity = quantities[room.id] ?? 0;
+            return (
+              <li key={room.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 sm:gap-4">
+                <div>
+                  {rooms.length > 1 && <p className="text-sm font-semibold leading-snug">{room.name}</p>}
+                  <p className="text-sm text-[#73541E]"><strong>{bookingMoney.format(room.nightlyRatePaise / 100)}</strong> <span className="text-xs">/ room per night</span></p>
+                  <p className="mt-1 text-xs text-[#57534E]">
+                    {room.available ? `${room.available} available · Up to ${room.maxGuests} guests per room` : "Unavailable for these dates"}
+                  </p>
+                </div>
+                {(room.available > 0 || quantity > 0) && (
+                  <div className="grid grid-cols-[2.5rem_2rem_2.5rem] items-center overflow-hidden rounded-lg border border-[#DFD5C0] bg-[#FAF8F5]" role="group" aria-label={room.name + " quantity"}>
+                    <button type="button" aria-label={"Remove one " + room.name} disabled={quantity === 0}
+                      className="grid h-11 place-items-center hover:bg-[#F4EFE6] focus-visible:outline focus-visible:outline-[#80642F] disabled:opacity-35"
+                      onClick={() => onQuantity(room.id, quantity - 1)}><Minus aria-hidden="true" size={16} /></button>
+                    <span aria-label={room.name + " rooms selected"} className="text-center text-sm font-semibold tabular-nums">{quantity}</span>
+                    <button type="button" aria-label={"Add one " + room.name} disabled={quantity >= room.available || roomLimitReached}
+                      className="grid h-11 place-items-center hover:bg-[#F4EFE6] focus-visible:outline focus-visible:outline-[#80642F] disabled:opacity-35"
+                      onClick={() => onQuantity(room.id, quantity + 1)}><Plus aria-hidden="true" size={16} /></button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </article>
+  );
 }

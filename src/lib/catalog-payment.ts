@@ -1,5 +1,5 @@
 import { withNeonTx } from "@/lib/booking-store";
-import { catalogTokenPattern, hashCatalogToken } from "@/lib/catalog-booking";
+import { catalogTokenPattern, hashCatalogToken, type CatalogBookedRoom } from "@/lib/catalog-booking";
 import { createInstamojoRequest, disableInstamojoRequest, fetchInstamojoRequest, instamojoAmountPaise, safeInstamojoLink } from "@/lib/instamojo";
 import { lockInventory, nightsBetween } from "@/lib/standalone-booking-core";
 import { getCatalogRoomAvailability } from "@/lib/website-room-catalog";
@@ -107,20 +107,27 @@ export async function reconcileCatalogPayment(requestId: string, reportedPayment
     const row = rows[0];
     if (row?.payment_status !== "PAYMENT_PENDING" || row.reservation_status !== "AWAITING_PAYMENT") return null;
 
-    const bookedRooms = JSON.parse(String(row.booked_rooms_json));
+    const bookedRooms: CatalogBookedRoom[] = JSON.parse(String(row.booked_rooms_json));
     const financial = JSON.parse(String(row.financial_snapshot_json));
     const checkIn = String(row.check_in);
     const checkOut = String(row.check_out);
     const nights = nightsBetween(checkIn, checkOut);
-    const room = bookedRooms[0];
     const holds = await client.query(`
-      SELECT COUNT(*)::integer AS nights FROM amb_inventory_holds
+      SELECT room_type_id, COUNT(DISTINCT stay_date)::integer AS nights, MIN(quantity) AS quantity FROM amb_inventory_holds
       WHERE checkout_id=$1 AND status='ACTIVE' AND expires_at>$2
-    `, [row.checkout_id, now]);
-    let available = nights > 0 && Number(holds.rows[0]?.nights) === nights;
-    if (!available && nights > 0 && room) {
+        AND stay_date >= $3::date AND stay_date < $4::date
+      GROUP BY room_type_id
+    `, [row.checkout_id, now, checkIn, checkOut]);
+    const canConfirm = nights > 0 && bookedRooms.length > 0 &&
+      bookedRooms.reduce((sum, room) => sum + room.quantity, 0) === Number(row.rooms);
+    let available = canConfirm && bookedRooms.every((room) =>
+      holds.rows.some((hold) => hold.room_type_id === room.roomTypeId && Number(hold.nights) === nights && Number(hold.quantity) >= room.quantity)
+    );
+    if (!available && canConfirm) {
       const offers = await getCatalogRoomAvailability(client, checkIn, checkOut, String(row.checkout_id));
-      available = offers.some((offer) => offer.id === room.roomTypeId && offer.available >= Number(row.rooms));
+      available = bookedRooms.every((room) =>
+        offers.some((offer) => offer.id === room.roomTypeId && offer.available >= room.quantity)
+      );
     }
     const expected = Number(row.amount_paise);
     const exactPayment = instamojoAmountPaise(order.amount) === expected && instamojoAmountPaise(paid.amount) === expected &&

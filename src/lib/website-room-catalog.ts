@@ -124,8 +124,9 @@ async function websiteInventoryUse(client: Queryable, firstNight: string, lastNi
   const { rows: holds } = await client.query(`
     SELECT room_type_id, stay_date::text, SUM(quantity)::integer AS rooms
     FROM amb_inventory_holds WHERE status = 'ACTIVE' AND expires_at > $3
-      AND stay_date BETWEEN $1::date AND $2::date GROUP BY room_type_id, stay_date
-  `, [firstNight, lastNight, Date.now()]);
+      AND stay_date BETWEEN $1::date AND $2::date AND ($4::text IS NULL OR checkout_id <> $4)
+    GROUP BY room_type_id, stay_date
+  `, [firstNight, lastNight, Date.now(), excludeReservation ?? null]);
   const activeHolds = new Map(holds.map((row) => [`${row.room_type_id}/${row.stay_date}`, Number(row.rooms)]));
   const confirmed = reservations.filter((row) => row.status === "CONFIRMED") as ConfirmedReservation[];
   const pending = reservations.filter((row) => row.status === "PENDING_CONFIRMATION") as ConfirmedReservation[];

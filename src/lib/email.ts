@@ -681,8 +681,7 @@ export async function sendPayAtHotelRequestEmails(payload: {
   guestEmail: string;
   checkIn: string;
   checkOut: string;
-  roomName: string;
-  rooms: number;
+  bookedRooms: { roomName: string; quantity: number }[];
   mealPlan: string;
   origin: string;
 }) {
@@ -695,7 +694,7 @@ export async function sendPayAtHotelRequestEmails(payload: {
     ["Request reference", payload.reference],
     ["Check-in", payload.checkIn],
     ["Check-out", payload.checkOut],
-    ["Requested rooms", `${payload.rooms} × ${payload.roomName}`],
+    ...payload.bookedRooms.map((room) => ["Requested room", `${room.quantity} × ${room.roomName}`]),
     ["Meal plan", payload.mealPlan],
   ];
 

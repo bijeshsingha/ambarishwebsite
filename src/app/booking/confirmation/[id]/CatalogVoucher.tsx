@@ -230,7 +230,7 @@ export default function CatalogVoucher({ reservation }: { reservation: Reservati
                   {reservation.bookedRooms.map((rm, idx) => (
                     <div key={idx} className="flex justify-between items-center text-xs voucher-compact-text">
                       <div>
-                        <span className="font-medium text-[#1C1917]">{rm.quantity}&times; {rm.roomName}</span>
+                        <span className="font-medium text-[#1C1917]">{rm.quantity} &times; {rm.roomName}</span>
                         <span className="text-[10px] text-[#78716C] block">{rm.ratePlanName}</span>
                       </div>
                       <span className="font-sans text-[#8F6B2A] font-semibold">

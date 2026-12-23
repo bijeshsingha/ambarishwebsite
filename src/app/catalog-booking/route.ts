@@ -4,7 +4,8 @@ import { portalStyles } from "@/app/admin/booking-ops/portal-styles";
 import { HOTEL_INFO, PAY_AT_HOTEL_REQUEST_NOTICE } from "@/data/hotel-info";
 import { DEFAULT_WEBSITE_MEAL_PLAN, WEBSITE_BREAKFAST_OFFER, WEBSITE_MEAL_PLAN_CODES, WEBSITE_MEAL_PLANS, type MealPlan } from "@/data/website-meals";
 import { catalogBookingMode } from "@/lib/catalog-booking-mode";
-import { catalogPrice, catalogStayLink as stayLink, createCatalogReservation, findBookableRoom, getCatalogReceipt, getCatalogStayOffers, getCatalogPlan as getPlan, readCatalogStay as readStay, type CatalogStay } from "@/lib/catalog-booking";
+import { catalogPrice, catalogStayLink as stayLink, createCatalogReservation, getCatalogReceipt, getCatalogStayOffers,
+  getCatalogPlan as getPlan, readCatalogSelection, readCatalogStay as readStay, type CatalogBookedRoom, type CatalogStay } from "@/lib/catalog-booking";
 import { catalogPaymentOrigin, openCatalogPayment, resumeCatalogPayment } from "@/lib/catalog-payment";
 import { sendPayAtHotelRequestEmails } from "@/lib/email";
 import { instamojoEnabled } from "@/lib/instamojo";
@@ -97,13 +98,13 @@ function roomCards(rooms: AvailableWebsiteRoom[], stay: CatalogStay, promo: stri
   }).join("")}</div></section>`;
 }
 
-function checkoutPage(preview: boolean, room: AvailableWebsiteRoom, stay: CatalogStay, plan: MealPlan, promo: string, mapDinnerRatePaise: number | null) {
-  const price = catalogPrice(room, stay, plan, promo, mapDinnerRatePaise);
+function checkoutPage(preview: boolean, price: ReturnType<typeof catalogPrice>, stay: CatalogStay, plan: MealPlan, promo: string, mapDinnerRatePaise: number | null) {
+  const selection = price.lines.map(({ room, quantity }) => `${room.id}:${quantity}`).join(",");
   return page(preview, "Review your booking", "Check the total, then send a Pay at Hotel request to the front desk.", `
-    <section class="panel" aria-labelledby="summary-title"><header class="panel-heading"><h2 id="summary-title">${h(room.name)}</h2>
-      <p>${h(stay.checkIn)} to ${h(stay.checkOut)} · ${price.nights} night(s) · ${stay.quantity} room(s) · ${stay.adults + stay.children} guest(s)</p></header>
+    <section class="panel" aria-labelledby="summary-title"><header class="panel-heading"><h2 id="summary-title">Selected rooms</h2>
+      <p>${h(stay.checkIn)} to ${h(stay.checkOut)} · ${price.nights} night(s) · ${price.quantity} room(s) · ${stay.adults + stay.children} guest(s)</p></header>
       <dl class="guest-summary">
-        <div><dt>Room charge</dt><dd>${money.format(price.roomPaise / 100)}</dd></div>
+        ${price.lines.map(({ room, quantity, roomPaise }) => `<div><dt>${quantity} × ${h(room.name)}</dt><dd>${money.format(roomPaise / 100)}</dd></div>`).join("")}
         ${price.extraGuests > 0 ? `<div><dt>Extra guests (${price.extraGuests})</dt><dd>${money.format(price.extraPaise / 100)}</dd></div>` : ""}
         ${plan !== "EP" ? "<div><dt>Breakfast</dt><dd>Complimentary</dd></div>" : ""}
         ${plan === "MAP" ? `<div><dt>Dinner</dt><dd>${money.format(price.dinnerPaise / 100)}</dd></div>` : ""}
@@ -112,7 +113,7 @@ function checkoutPage(preview: boolean, room: AvailableWebsiteRoom, stay: Catalo
         <div class="guest-total"><dt>Total</dt><dd>${money.format(price.totalPaise / 100)}</dd></div>
       </dl>
       <form action="/checkout" method="get" class="guest-form">
-        ${hidden({ ...stay, room: room.id })}<div class="guest-details">
+        ${hidden({ ...stay, quantity: price.quantity, selection })}<div class="guest-details">
         <div class="field"><label for="plan">Meal plan</label><select id="plan" name="plan">${WEBSITE_MEAL_PLAN_CODES.map((code) =>
           `<option value="${code}"${plan === code ? " selected" : ""}${code === "MAP" && mapDinnerRatePaise === null ? " disabled" : ""}>${code} · ${h(WEBSITE_MEAL_PLANS[code])}</option>`
         ).join("")}</select></div>
@@ -123,7 +124,7 @@ function checkoutPage(preview: boolean, room: AvailableWebsiteRoom, stay: Catalo
     <section class="panel guest-step" aria-labelledby="details-title"><header class="panel-heading"><h2 id="details-title">2. Guest details</h2>
       <p>${preview ? "The sample details are for the local test." : "The front desk will use these details to confirm your request."}</p></header>
       <form action="/checkout" method="post" class="guest-form">
-        ${hidden({ ...stay, room: room.id, plan, promo, total: price.totalPaise, token: randomUUID() })}
+        ${hidden({ ...stay, quantity: price.quantity, selection, plan, promo, total: price.totalPaise, token: randomUUID() })}
         <div class="guest-details">
           <div class="field"><label for="name">Guest name</label><input id="name" name="name" autocomplete="name" maxlength="120" value="${preview ? "Test Guest" : ""}" required></div>
           <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="200" value="${preview ? "guest@example.invalid" : ""}" required></div>
@@ -134,7 +135,7 @@ function checkoutPage(preview: boolean, room: AvailableWebsiteRoom, stay: Catalo
         <p class="guest-meta">Check-in ${h(HOTEL_INFO.checkInTime)} · Check-out ${h(HOTEL_INFO.checkOutTime)}</p>
         <label class="guest-terms"><input type="checkbox" name="agreed" value="yes"${preview ? " checked" : ""} required><span>I agree to the <a href="/policies">hotel booking policies</a>.</span></label>
         <div><button class="button" type="submit">${preview ? "Submit test booking" : "Send Pay at Hotel request"}</button>
-          <a class="button button-subtle" href="${h(stayLink("/booking", stay, { plan, promo }))}">Change room</a></div>
+          <a class="button button-subtle" href="${h(stayLink("/booking", stay, { selection, plan, promo }))}">Edit rooms</a></div>
       </form>
     </section>`);
 }
@@ -142,7 +143,7 @@ function checkoutPage(preview: boolean, room: AvailableWebsiteRoom, stay: Catalo
 async function receiptPage(preview: boolean, reference: string, token: string) {
   const booking = await getCatalogReceipt(reference, token);
   if (!booking) return page(preview, "Booking receipt not found", "Open the receipt link provided when you submitted your request.", '<a class="button" href="/booking">Room search</a>', 404);
-  const firstRoom = JSON.parse(String(booking.booked_rooms_json))[0];
+  const bookedRooms: CatalogBookedRoom[] = JSON.parse(String(booking.booked_rooms_json));
   const financial = JSON.parse(String(booking.financial_snapshot_json));
   const pending = booking.status === "PENDING_CONFIRMATION";
   const online = booking.payment_method === "INSTAMOJO";
@@ -151,8 +152,7 @@ async function receiptPage(preview: boolean, reference: string, token: string) {
   return page(preview, title, pending ? "We received your Pay at Hotel request." : "Your reservation details are below.", `
     ${pending ? `<p class="request-notice" role="status" style="margin-bottom: 16px;"><strong>Awaiting hotel confirmation</strong><span>${h(PAY_AT_HOTEL_REQUEST_NOTICE)}</span></p>` : ""}
     <section class="panel"><header class="panel-heading"><h2>${h(reference)}</h2><p>${h(booking.check_in)} to ${h(booking.check_out)}</p></header>
-    <dl class="guest-summary"><div><dt>Room type</dt><dd>${h(firstRoom.roomName)} × ${h(firstRoom.quantity)}</dd></div>
-      <div><dt>Meal plan</dt><dd>${h(firstRoom.ratePlanName ?? firstRoom.ratePlanCode)}</dd></div>
+    <dl class="guest-summary">${bookedRooms.map((room) => `<div><dt>${h(room.quantity)} × ${h(room.roomName)}</dt><dd>${h(room.ratePlanName ?? room.ratePlanCode)}</dd></div>`).join("")}
       <div><dt>Guests</dt><dd>${Number(booking.adults) + Number(booking.children)}</dd></div>
       <div><dt>Payment method</dt><dd>${online ? "Instamojo" : "Pay at Hotel"}</dd></div>
       <div class="guest-total"><dt>Total</dt><dd>${money.format(financial.totalAmount)}</dd></div>
@@ -169,14 +169,17 @@ export async function GET(request: Request) {
   const checkout = query.get("step") === "checkout";
   const requestedStay = readStay(query);
   const promo = (query.get("promo") ?? "").trim().slice(0, 32);
+  const selectionQuery: Record<string, string> = query.has("selection") ? { selection: query.get("selection") ?? "" } : { room: query.get("room") ?? "" };
   try {
     if (checkout && query.has("reference")) return await receiptPage(preview, query.get("reference") ?? "", query.get("token") ?? "");
     const { stay, offers, mapDinnerRatePaise } = await getCatalogStayOffers(requestedStay, !checkout);
     if (!checkout) return page(preview, "Book a room", WEBSITE_BREAKFAST_OFFER, searchForm(stay, promo) + roomCards(offers, stay, promo));
-    const room = findBookableRoom(offers, query.get("room") ?? "", stay);
-    return checkoutPage(preview, room, stay, getPlan(query.get("plan")), promo, mapDinnerRatePaise);
+    const plan = getPlan(query.get("plan"));
+    const price = catalogPrice(offers, readCatalogSelection(query, stay.quantity), stay, plan, promo, mapDinnerRatePaise);
+    return checkoutPage(preview, price, stay, plan, promo, mapDinnerRatePaise);
   } catch (error) {
-    return errorPage(preview, error, checkout && promo ? stayLink("/checkout", requestedStay, { room: query.get("room") ?? "", plan: query.get("plan") ?? DEFAULT_WEBSITE_MEAL_PLAN }) : "/booking");
+    return errorPage(preview, error, stayLink(checkout && promo ? "/checkout" : "/booking", requestedStay,
+      { ...selectionQuery, plan: query.get("plan") ?? DEFAULT_WEBSITE_MEAL_PLAN }));
   }
 }
 
@@ -200,7 +203,7 @@ export async function POST(request: Request) {
     if (online && (!instamojoEnabled() || !paymentOrigin)) throw new BookingProblem("Online payment is currently unavailable. Choose Pay at Hotel.");
     const totalPaise = /^\d+$/.test(val("total")) ? Number(val("total")) : -1;
     const plan = getPlan(form.get("plan"));
-    const { reference, requestedRoomName, expiresAt } = await createCatalogReservation({ ...stay, token, roomId: val("room"), plan, promoCode: val("promo"),
+    const { reference, bookedRooms, expiresAt } = await createCatalogReservation({ ...stay, token, selection: readCatalogSelection(form, stay.quantity), plan, promoCode: val("promo"),
       expectedTotalPaise: totalPaise, name: guestName, email: guestEmail,
       phone: val("phone").replace(/[\s-]/g, ""), notes: val("notes"), agreed: val("agreed") === "yes",
       city: val("city"), state: val("state"), company: val("company"), gstin: val("gstin").toUpperCase(), corporate: val("corporate") === "yes",
@@ -210,7 +213,7 @@ export async function POST(request: Request) {
     const receiptCookie = `amb_guest_receipt=${token}; Path=${location}; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}`;
 
     if (online && paymentOrigin) {
-      const paymentUrl = requestedRoomName
+      const paymentUrl = bookedRooms
         ? await openCatalogPayment({ token, reference, totalPaise, guestName, guestEmail, expiresAt, origin: paymentOrigin })
         : await resumeCatalogPayment(reference, token);
       const response = paymentUrl
@@ -223,11 +226,11 @@ export async function POST(request: Request) {
       return response;
     }
 
-    if (mode === "live" && requestedRoomName) {
+    if (mode === "live" && bookedRooms) {
       after(async () => {
         try {
           await sendPayAtHotelRequestEmails({ reference, guestName, guestEmail, checkIn: stay.checkIn,
-            checkOut: stay.checkOut, roomName: requestedRoomName, rooms: stay.quantity, mealPlan: WEBSITE_MEAL_PLANS[plan], origin: url.origin });
+            checkOut: stay.checkOut, bookedRooms, mealPlan: WEBSITE_MEAL_PLANS[plan], origin: url.origin });
         } catch (error) {
           const code = error instanceof Error && "code" in error ? String(error.code) : "SMTP unavailable";
           console.warn("[Catalog booking] Pending request email failed:", reference, code);
@@ -239,6 +242,7 @@ export async function POST(request: Request) {
     } });
     return new Response(null, { status: 303, headers: { Location: `/checkout?${new URLSearchParams({ reference, token })}`, "Cache-Control": "no-store" } });
   } catch (error) {
-    return errorPage(preview, error, stayLink("/checkout", stay, { room: val("room"), plan: val("plan"), promo: val("promo") }));
+    const selectionQuery: Record<string, string> = form.has("selection") ? { selection: val("selection") } : { room: val("room") };
+    return errorPage(preview, error, stayLink("/checkout", stay, { ...selectionQuery, plan: val("plan"), promo: val("promo") }));
   }
 }
