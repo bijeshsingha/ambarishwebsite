@@ -3,7 +3,7 @@ import { validateAndApplyPromo } from "@/data/promos";
 import { nextNeonReservationReference, withNeonTx } from "@/lib/booking-store";
 import { calculateRoomGST } from "@/lib/gst";
 import { BookingProblem, indiaToday, lockInventory, nightsBetween, validRequestStay } from "@/lib/standalone-booking-core";
-import { getCatalogRoomAvailability, type WebsiteRoom } from "@/lib/website-room-catalog";
+import { getCatalogRoomAvailability, RETIRED_WEBSITE_ROOM_TYPE_ID, type WebsiteRoom } from "@/lib/website-room-catalog";
 
 export type CatalogStay = { checkIn: string; checkOut: string; adults: number; children: number; quantity: number };
 export type MealPlan = "EP" | "CP";
@@ -39,7 +39,10 @@ export async function getCatalogStayOffers(stay: CatalogStay, useNextAvailableDa
   return withNeonTx(async (client) => {
     const dates = { ...stay };
     if (useNextAvailableDate && (!dates.checkIn || dates.checkIn < today)) {
-      const { rows } = await client.query("SELECT min(stay_date)::text AS day FROM amb_web_room_allocations WHERE stay_date >= $1::date AND rooms > 0", [today]);
+      const { rows } = await client.query(`
+        SELECT min(stay_date)::text AS day FROM amb_web_room_allocations
+        WHERE stay_date >= $1::date AND rooms > 0 AND room_type_id <> $2
+      `, [today, RETIRED_WEBSITE_ROOM_TYPE_ID]);
       dates.checkIn = String(rows[0]?.day ?? today);
       dates.checkOut = new Date(Date.parse(dates.checkIn) + 86_400_000).toISOString().slice(0, 10);
     }

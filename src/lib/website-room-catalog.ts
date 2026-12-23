@@ -1,5 +1,7 @@
 import { BookingProblem, indiaToday, lockInventory, nightsBetween, type Queryable } from "@/lib/standalone-booking-core";
 
+export const RETIRED_WEBSITE_ROOM_TYPE_ID = "rt_deluxe";
+
 export type WebsiteRoom = {
   id: string;
   name: string;
@@ -18,8 +20,8 @@ export type AvailableWebsiteRoom = WebsiteRoom & { available: number };
 export async function getWebsiteRooms(client: Queryable): Promise<WebsiteRoom[]> {
   const { rows } = await client.query(`
     SELECT room_type_id, name, physical_rooms, included_guests, max_guests, nightly_rate_paise, extra_pax_paise
-    FROM amb_web_room_catalog ORDER BY sort_order, name
-  `);
+    FROM amb_web_room_catalog WHERE room_type_id <> $1 ORDER BY sort_order, name
+  `, [RETIRED_WEBSITE_ROOM_TYPE_ID]);
   return rows.map((row) => ({
     id: String(row.room_type_id),
     name: String(row.name),
@@ -49,8 +51,8 @@ export async function saveRoomSettings(client: Queryable, draft: RoomSettingsDra
   const result = await client.query(`
     UPDATE amb_web_room_catalog
     SET nightly_rate_paise = $2, extra_pax_paise = $3, max_guests = $4, updated_at = now()
-    WHERE room_type_id = $1 RETURNING room_type_id
-  `, [draft.room, price, extraPax, maxGuests]);
+    WHERE room_type_id = $1 AND room_type_id <> $5 RETURNING room_type_id
+  `, [draft.room, price, extraPax, maxGuests, RETIRED_WEBSITE_ROOM_TYPE_ID]);
   if (result.rows.length === 0) throw new BookingProblem("This room type is no longer in the website catalog.");
 }
 
@@ -140,9 +142,9 @@ export async function getRoomAllocations(client: Queryable, today: string): Prom
   const { rows } = await client.query(`
     SELECT a.stay_date::text, a.room_type_id, a.rooms, r.name
     FROM amb_web_room_allocations a JOIN amb_web_room_catalog r USING (room_type_id)
-    WHERE a.stay_date >= $1::date
+    WHERE a.stay_date >= $1::date AND a.room_type_id <> $2
     ORDER BY a.stay_date, r.sort_order LIMIT 180
-  `, [today]);
+  `, [today, RETIRED_WEBSITE_ROOM_TYPE_ID]);
   if (!rows.length) return [];
   const usage = await websiteInventoryUse(client, today, String(rows.at(-1)?.stay_date));
   return rows.map((row) => {
@@ -164,7 +166,7 @@ export async function saveRoomAllocation(client: Queryable, draft: AllocationDra
   }
 
   await lockInventory(client);
-  const { rows } = await client.query("SELECT name, physical_rooms FROM amb_web_room_catalog WHERE room_type_id = $1 FOR SHARE", [room]);
+  const { rows } = await client.query("SELECT name, physical_rooms FROM amb_web_room_catalog WHERE room_type_id = $1 AND room_type_id <> $2 FOR SHARE", [room, RETIRED_WEBSITE_ROOM_TYPE_ID]);
   const entry = rows[0];
   if (!entry) throw new BookingProblem("Choose a room type from the website catalog.");
   if (capacity > Number(entry.physical_rooms)) {
