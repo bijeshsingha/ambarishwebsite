@@ -67,7 +67,7 @@ export const ROOMS: RoomCategory[] = [
     view: "City View / Paltan Bazaar",
     acType: "Split Air Conditioning",
     smokingPolicy: "Non-Smoking",
-    basePrice: 2000,
+    basePrice: 2300,
     ratePlans: [
       {
         id: "plan-dlx-ep",
@@ -75,7 +75,7 @@ export const ROOMS: RoomCategory[] = [
         name: "European Plan (Room Only)",
         mealPlan: "EP",
         description: "Stay only, pay for meals as you order from our multi-cuisine restaurant.",
-        pricePerNight: 2000,
+        pricePerNight: 2300,
         inclusions: ["High-speed Wi-Fi", "Daily housekeeping", "Complimentary mineral water bottle", "Tea/Coffee maker"],
       },
       {
@@ -84,7 +84,7 @@ export const ROOMS: RoomCategory[] = [
         name: "Continental Plan (With Breakfast)",
         mealPlan: "CP",
         description: "Includes freshly prepared breakfast at ₹150/person at The Ambarish Restaurant.",
-        pricePerNight: 2300,
+        pricePerNight: 2600,
         inclusions: [
           "Fresh morning breakfast (₹150/person included)",
           "High-speed Wi-Fi",
@@ -144,7 +144,7 @@ export const ROOMS: RoomCategory[] = [
     view: "Panoramic City View",
     acType: "Split Air Conditioning",
     smokingPolicy: "Non-Smoking",
-    basePrice: 2500,
+    basePrice: 2600,
     ratePlans: [
       {
         id: "plan-exe-ep",
@@ -152,7 +152,7 @@ export const ROOMS: RoomCategory[] = [
         name: "European Plan (Room Only)",
         mealPlan: "EP",
         description: "Executive accommodation with room-only flexibility.",
-        pricePerNight: 2500,
+        pricePerNight: 2600,
         inclusions: ["High-speed Wi-Fi", "Daily housekeeping", "Complimentary mineral water", "Tea/Coffee maker"],
       },
       {
@@ -161,7 +161,7 @@ export const ROOMS: RoomCategory[] = [
         name: "Continental Plan (With Breakfast)",
         mealPlan: "CP",
         description: "Executive stay inclusive of fresh breakfast at ₹150/person.",
-        pricePerNight: 2800,
+        pricePerNight: 2900,
         inclusions: [
           "Fresh morning breakfast (₹150/person included)",
           "High-speed Wi-Fi",
@@ -224,7 +224,7 @@ export const ROOMS: RoomCategory[] = [
     view: "Guwahati Skyline & Hill View",
     acType: "Dual AC",
     smokingPolicy: "Non-Smoking",
-    basePrice: 3500,
+    basePrice: 4000,
     ratePlans: [
       {
         id: "plan-sui-ep",
@@ -232,7 +232,7 @@ export const ROOMS: RoomCategory[] = [
         name: "European Plan (Room Only)",
         mealPlan: "EP",
         description: "Exclusive suite access with flexibility to order a-la-carte room service.",
-        pricePerNight: 3500,
+        pricePerNight: 4000,
         inclusions: ["Separate living room & bedroom", "55\" 4K Smart TV", "High-speed Wi-Fi", "Express check-in", "Daily housekeeping"],
       },
       {
@@ -241,7 +241,7 @@ export const ROOMS: RoomCategory[] = [
         name: "Continental Plan (With Breakfast)",
         mealPlan: "CP",
         description: "Suite experience with fresh breakfast included at ₹150/person.",
-        pricePerNight: 3800,
+        pricePerNight: 4300,
         inclusions: [
           "Fresh morning breakfast (₹150/person included)",
           "Separate living room & master bedroom",

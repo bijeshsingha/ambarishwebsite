@@ -228,7 +228,7 @@ function DeskConfirmContent() {
         <div className="bg-white rounded-3xl p-6 border border-[#E7E2D9] text-center shadow-sm space-y-3">
           <div className="relative h-12 w-48 mx-auto">
             <Image
-              src="/images/logo.png"
+              src="/images/logo-horizontal.png"
               alt="Hotel Ambarish Grand Residency by Divine View"
               fill
               sizes="192px"

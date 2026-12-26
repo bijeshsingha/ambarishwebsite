@@ -332,7 +332,7 @@ function ConfirmationContent() {
           <div className="flex justify-between items-center hairline-b pb-3.5 print:pb-2.5">
             <div className="relative h-10 w-44 sm:h-12 sm:w-48 voucher-header-logo">
               <Image
-                src="/images/logo.png"
+                src="/images/logo-horizontal.png"
                 alt="Hotel Ambarish Grand Residency by Divine View"
                 fill
                 sizes="192px"

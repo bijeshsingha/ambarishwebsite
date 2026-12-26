@@ -25,11 +25,11 @@ INSERT INTO amb_web_room_catalog (
   room_type_id, name, physical_rooms, included_guests, max_guests,
   nightly_rate_paise, extra_pax_paise, sort_order
 ) VALUES
-  ('rt_deluxe_king', 'Deluxe King Room',    10, 2, 3, 200000, 50000, 20),
-  ('rt_deluxe_twin', 'Deluxe Twin Room',    15, 2, 3, 200000, 50000, 30),
-  ('rt_exec_king',   'Executive King Room',  3, 2, 3, 250000, 50000, 40),
-  ('rt_exec_twin',   'Executive Twin Room',  5, 2, 3, 250000, 50000, 50),
-  ('rt_suite',      'Suite Room',            2, 2, 4, 500000, 50000, 60)
+  ('rt_deluxe_king', 'Deluxe King Room',    10, 2, 3, 230000, 50000, 20),
+  ('rt_deluxe_twin', 'Deluxe Twin Room',    15, 2, 3, 230000, 50000, 30),
+  ('rt_exec_king',   'Executive King Room',  3, 2, 3, 260000, 50000, 40),
+  ('rt_exec_twin',   'Executive Twin Room',  5, 2, 3, 260000, 50000, 50),
+  ('rt_suite',      'Suite Room',            2, 2, 4, 400000, 50000, 60)
 ON CONFLICT (room_type_id) DO NOTHING;
 
 COMMIT;

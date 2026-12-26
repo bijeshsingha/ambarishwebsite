@@ -69,8 +69,8 @@ export const metadata: Metadata = {
     images: ["/images/polished/hotel-exterior.webp"],
   },
   icons: {
-    icon: "/images/logo-badge.png",
-    apple: "/images/logo-badge.png",
+    icon: "/images/tab-icon.png",
+    apple: "/images/tab-icon.png",
   },
   manifest: "/manifest.webmanifest",
 };

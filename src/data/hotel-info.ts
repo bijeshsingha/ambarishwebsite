@@ -47,7 +47,7 @@ export const HOTEL_INFO: HotelInfo = {
   category: "3-Star Business & Transit Hotel",
   phone: "088220 41211",
   phoneRaw: "+918822041211",
-  altPhone: "+91 361 273 4500",
+  altPhone: "+91 98643 41211",
   email: "reservation.ambarish@gmail.com",
   socials: {
     instagram: "https://www.instagram.com/ambarishgrandresidency/",

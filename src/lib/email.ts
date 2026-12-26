@@ -233,7 +233,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
               <!-- Brand Logo Header -->
               <tr>
                 <td style="padding: 30px 24px 22px; text-align: center; background-color: #FAF8F5; border-bottom: 2px solid #C5A059;">
-                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="220" style="display: block; width: 220px; max-width: 85%; height: auto; margin: 0 auto;" />
+                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
                   <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #8C7355; margin-top: 10px; font-weight: 600;">
                     Paltan Bazaar • Guwahati • Assam
                   </div>
@@ -487,7 +487,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
               <!-- Brand Logo Header -->
               <tr>
                 <td style="padding: 30px 24px 22px; text-align: center; background-color: #FAF8F5; border-bottom: 2px solid #C5A059;">
-                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="220" style="display: block; width: 220px; max-width: 85%; height: auto; margin: 0 auto;" />
+                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
                   <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #8C7355; margin-top: 10px; font-weight: 600;">
                     Paltan Bazaar • Guwahati • Assam
                   </div>
@@ -893,7 +893,7 @@ export async function sendGuestCancelledBookingEmail(
               <!-- Brand Logo Header -->
               <tr>
                 <td style="padding: 30px 24px 22px; text-align: center; background-color: #FAF8F5; border-bottom: 2px solid #C5A059;">
-                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="220" style="display: block; width: 220px; max-width: 85%; height: auto; margin: 0 auto;" />
+                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
                   <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #8C7355; margin-top: 10px; font-weight: 600;">
                     Paltan Bazaar • Guwahati • Assam
                   </div>

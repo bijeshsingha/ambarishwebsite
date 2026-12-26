@@ -23,8 +23,8 @@ export default function BrandLogo({
 
   const emblemSize =
     size === "md"
-      ? "h-10 w-[55px] sm:h-11 sm:w-[60px]"
-      : "h-8 w-[44px] sm:h-9 sm:w-[49px]";
+      ? "h-10 w-[57px] sm:h-11 sm:w-[63px]"
+      : "h-8 w-[46px] sm:h-9 sm:w-[51px]";
 
   const titleClass =
     size === "md"
@@ -39,7 +39,7 @@ export default function BrandLogo({
   return (
     <div className={`inline-flex items-center gap-2 sm:gap-2.5 ${className}`}>
       <div
-        className={`relative shrink-0 overflow-hidden rounded-[3px] transition-transform duration-200 group-hover:scale-[1.02] ${emblemSize} ${
+        className={`relative shrink-0 overflow-hidden rounded-[3px] bg-[#B30D25] transition-transform duration-200 group-hover:scale-[1.02] ${emblemSize} ${
           isLightOnDark
             ? "shadow-[0_2px_10px_rgba(0,0,0,0.55)] ring-1 ring-white/20"
             : "shadow-sm ring-1 ring-[#24231F]/10"
@@ -49,8 +49,8 @@ export default function BrandLogo({
           src="/images/logo-emblem.png"
           alt="Hotel Ambarish Grand Residency emblem"
           fill
-          sizes="(max-width: 640px) 44px, 60px"
-          className="object-cover"
+          sizes="(max-width: 640px) 46px, 63px"
+          className="object-contain"
           priority={priority}
         />
       </div>

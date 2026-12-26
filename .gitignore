@@ -34,6 +34,7 @@ scratch/
 extracted_media/
 new_spec_media/
 *.txt
+!public/llms.txt
 
 # vercel
 .vercel
@@ -41,3 +42,6 @@ new_spec_media/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local standalone test checkout
+/standalone-booking-preview/
