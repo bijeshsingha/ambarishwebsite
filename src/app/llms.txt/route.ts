@@ -1,12 +1,17 @@
-# Hotel Ambarish Grand Residency by Divine View
+import { HOTEL_INFO } from "@/data/hotel-info";
+
+export const dynamic = "force-static";
+
+export function GET() {
+  return new Response(`# ${HOTEL_INFO.name}
 
 > Modern 3-star business and transit hotel in Paltan Bazaar, Guwahati, Assam operated by Divine View Group. Offers double-occupancy rooms and suites, in-house dining, and corporate/social banquet facilities 250m from Guwahati Railway Station.
 
 ## Quick Facts
-- Location: Md Shah Road, Paltan Bazaar, Guwahati, Assam 781008, India
-- Check-in / Check-out: 12:00 PM / 12:00 PM (complimentary early check-in from 5:00 AM subject to availability)
-- Booking Phone & WhatsApp: +91 88220 41211 | +91 98643 41211
-- Email: reservation.ambarish@gmail.com
+- Location: ${HOTEL_INFO.address.full}, India
+- Check-in / Check-out: ${HOTEL_INFO.checkInTime} / ${HOTEL_INFO.checkOutTime} (complimentary early check-in from 5:00 AM subject to availability)
+- Booking Phone & WhatsApp: ${HOTEL_INFO.phone} | ${HOTEL_INFO.altPhone}
+- Email: ${HOTEL_INFO.email}
 - Website: https://www.ambarishbydivineview.com
 - Live AI Agent Endpoint (MCP): https://www.ambarishbydivineview.com/api/mcp
 
@@ -33,3 +38,7 @@
 - [Book Online](https://www.ambarishbydivineview.com/booking): Live availability and direct booking
 - [Meetings & Events](https://www.ambarishbydivineview.com/meetings-events): Corporate meetings and banquet inquiries
 - [Location & Contact](https://www.ambarishbydivineview.com/location): Direct booking phone, WhatsApp, and directions
+`, {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}

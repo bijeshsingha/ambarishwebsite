@@ -182,7 +182,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
   const cleanPhoneDigits = String(payload.guestPhone || "").replace(/[^0-9]/g, "");
   const waPhone = cleanPhoneDigits.length === 10 ? `91${cleanPhoneDigits}` : cleanPhoneDigits;
   const waMessage = encodeURIComponent(
-    `Namaste ${payload.guestName}, this is Hotel Ambarish Grand Residency regarding your direct reservation request #${payload.confirmationNo} (${payload.nights} night${payload.nights > 1 ? "s" : ""}, check-in ${payload.checkIn}). We look forward to confirming your stay with us.`
+    `Namaste ${payload.guestName}, this is ${HOTEL_INFO.displayName} regarding your direct reservation request #${payload.confirmationNo} (${payload.nights} night${payload.nights > 1 ? "s" : ""}, check-in ${payload.checkIn}). We look forward to confirming your stay with us.`
   );
 
   const roomsHtml = payload.bookedRooms && payload.bookedRooms.length > 0
@@ -233,9 +233,9 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
               <!-- Brand Logo Header -->
               <tr>
                 <td style="padding: 30px 24px 22px; text-align: center; background-color: #FAF8F5; border-bottom: 2px solid #C5A059;">
-                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
+                  <img src="cid:hotelLogo" alt="${escapeHtml(HOTEL_INFO.name)}" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
                   <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #8C7355; margin-top: 10px; font-weight: 600;">
-                    Paltan Bazaar • Guwahati • Assam
+                    ${escapeHtml([HOTEL_INFO.address.area, HOTEL_INFO.address.city, HOTEL_INFO.address.state].join(" • "))}
                   </div>
                 </td>
               </tr>
@@ -447,9 +447,9 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
               <!-- Footer -->
               <tr>
                 <td style="padding: 22px 24px; background-color: #FAF8F5; border-top: 1px solid #EAE4DC; text-align: center; font-size: 11px; color: #7D756E; line-height: 1.6;">
-                  <strong style="color: #1A1715;">Hotel Ambarish Grand Residency by Divine View</strong><br/>
-                  Md Shah Road, Paltan Bazaar, Guwahati, Assam 781008<br/>
-                  Front Desk: <a href="tel:${HOTEL_INFO.phone}" style="color: #9A7228; text-decoration: none; font-weight: 600;">${HOTEL_INFO.phone}</a> &bull; Email: <a href="mailto:${HOTEL_INFO.email}" style="color: #9A7228; text-decoration: none;">${HOTEL_INFO.email}</a>
+                  <strong style="color: #1A1715;">${escapeHtml(HOTEL_INFO.name)}</strong><br/>
+                  ${escapeHtml(HOTEL_INFO.address.full)}<br/>
+                  Front Desk: <a href="tel:${HOTEL_INFO.phoneRaw}" style="color: #9A7228; text-decoration: none; font-weight: 600;">${HOTEL_INFO.phone}</a> &bull; Email: <a href="mailto:${HOTEL_INFO.email}" style="color: #9A7228; text-decoration: none;">${HOTEL_INFO.email}</a>
                 </td>
               </tr>
 
@@ -472,7 +472,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Booking Voucher - Hotel Ambarish Grand Residency</title>
+      <title>Booking Voucher - ${escapeHtml(HOTEL_INFO.displayName)}</title>
       <style>
         body { margin: 0; padding: 0; background-color: #F6F4F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
         table { border-collapse: collapse; }
@@ -487,9 +487,9 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
               <!-- Brand Logo Header -->
               <tr>
                 <td style="padding: 30px 24px 22px; text-align: center; background-color: #FAF8F5; border-bottom: 2px solid #C5A059;">
-                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
+                  <img src="cid:hotelLogo" alt="${escapeHtml(HOTEL_INFO.name)}" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
                   <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #8C7355; margin-top: 10px; font-weight: 600;">
-                    Paltan Bazaar • Guwahati • Assam
+                    ${escapeHtml([HOTEL_INFO.address.area, HOTEL_INFO.address.city, HOTEL_INFO.address.state].join(" • "))}
                   </div>
                 </td>
               </tr>
@@ -513,7 +513,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
 
                   ${isConfirmedBooking ? `
                     <p style="font-size: 13px; color: #5C554E; line-height: 1.6; margin: 0 0 16px 0;">
-                      Thank you for choosing Hotel Ambarish Grand Residency. Your reservation has been officially confirmed and guaranteed by our Front Desk. Your official booking voucher is presented below.
+                      Thank you for choosing ${escapeHtml(HOTEL_INFO.displayName)}. Your reservation has been officially confirmed and guaranteed by our Front Desk. Your official booking voucher is presented below.
                     </p>
                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 10px; margin-bottom: 20px;">
                       <tr>
@@ -525,7 +525,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
                     </table>
                   ` : `
                     <p style="font-size: 13px; color: #5C554E; line-height: 1.6; margin: 0 0 16px 0;">
-                      Thank you for submitting your direct booking request for Hotel Ambarish Grand Residency in Paltan Bazaar, Guwahati.
+                      Thank you for submitting your direct booking request for ${escapeHtml(HOTEL_INFO.displayName)} in ${escapeHtml(HOTEL_INFO.address.area)}, ${escapeHtml(HOTEL_INFO.address.city)}.
                     </p>
 
                     <!-- Status Explanation Box -->
@@ -542,7 +542,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
                             Zero upfront payment was charged online. Zero advance payment is subject to room availability and demand; our reception desk may request an advance payment during your verification call to guarantee confirmation.
                           </p>
                           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #E8DFD3; font-size: 12px; color: #7D756E;">
-                            Need immediate confirmation? Call our front desk: <a href="tel:${HOTEL_INFO.phone}" style="color: #9A7228; font-weight: 700; text-decoration: none;">${HOTEL_INFO.phone}</a>
+                            Need immediate confirmation? Call our front desk: <a href="tel:${HOTEL_INFO.phoneRaw}" style="color: #9A7228; font-weight: 700; text-decoration: none;">${HOTEL_INFO.phone}</a>
                           </div>
                         </td>
                       </tr>
@@ -612,9 +612,9 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
               <!-- Footer -->
               <tr>
                 <td style="padding: 22px 24px; background-color: #FAF8F5; border-top: 1px solid #EAE4DC; text-align: center; font-size: 11px; color: #7D756E; line-height: 1.6;">
-                  <strong style="color: #1A1715;">Hotel Ambarish Grand Residency by Divine View</strong><br/>
-                  Md Shah Road, Paltan Bazaar, Guwahati, Assam 781008<br/>
-                  Front Desk: <a href="tel:${HOTEL_INFO.phone}" style="color: #9A7228; text-decoration: none; font-weight: 600;">${HOTEL_INFO.phone}</a> &bull; Email: <a href="mailto:${HOTEL_INFO.email}" style="color: #9A7228; text-decoration: none;">${HOTEL_INFO.email}</a>
+                  <strong style="color: #1A1715;">${escapeHtml(HOTEL_INFO.name)}</strong><br/>
+                  ${escapeHtml(HOTEL_INFO.address.full)}<br/>
+                  Front Desk: <a href="tel:${HOTEL_INFO.phoneRaw}" style="color: #9A7228; text-decoration: none; font-weight: 600;">${HOTEL_INFO.phone}</a> &bull; Email: <a href="mailto:${HOTEL_INFO.email}" style="color: #9A7228; text-decoration: none;">${HOTEL_INFO.email}</a>
                 </td>
               </tr>
 
@@ -636,8 +636,8 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
       : `[New Reservation] #${safeSubjectRef} — ${sanitizeHeader(payload.guestName)} (${payload.nights}N)`;
 
     const guestSubject = isConfirmedBooking
-      ? `Your Booking Voucher #${safeSubjectRef} is Confirmed & Guaranteed — Hotel Ambarish Grand Residency`
-      : `Booking Request Received #${safeSubjectRef} (Confirmation Pending) — Hotel Ambarish Grand Residency`;
+      ? `Your Booking Voucher #${safeSubjectRef} is Confirmed & Guaranteed — ${HOTEL_INFO.displayName}`
+      : `Booking Request Received #${safeSubjectRef} (Confirmation Pending) — ${HOTEL_INFO.displayName}`;
 
     const emailAttachments = logoAttachment ? [logoAttachment] : [];
 
@@ -657,6 +657,7 @@ export async function sendReservationNotificationEmails(payload: ReservationEmai
         await mailSetup.transporter.sendMail({
           from: `"${HOTEL_INFO.name}" <${mailSetup.senderEmail}>`,
           to: cleanGuestEmail,
+          replyTo: HOTEL_INFO.email,
           subject: guestSubject,
           html: guestHtml,
           attachments: emailAttachments,
@@ -712,19 +713,19 @@ export async function sendPayAtHotelRequestEmails(payload: {
       message,
       detailText,
       `Front desk: ${HOTEL_INFO.phone} · ${HOTEL_INFO.email}`,
-      "Hotel Ambarish Grand Residency by Divine View",
+      HOTEL_INFO.name,
     ].join("\n\n"),
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
       <body style="margin:0;padding:24px 12px;background:#f6f4f0;color:#1a1715;font:15px/1.6 Arial,sans-serif">
         <div style="max-width:560px;margin:auto;padding:24px;background:#fff;border:1px solid #e6dfd5;border-radius:12px">
-          <p style="margin:0;color:#5c554e">Hotel Ambarish Grand Residency by Divine View</p>
+          <p style="margin:0;color:#5c554e">${escapeHtml(HOTEL_INFO.name)}</p>
           <h1 style="margin:12px 0;font-size:24px">Awaiting hotel confirmation</h1>
           <p>Dear ${escapeHtml(payload.guestName)},</p>
           <p>We received your Pay at Hotel request. ${message}</p>
           <table style="width:100%;border-collapse:collapse">
             ${details.map(([label, value]) => `<tr><th scope="row" style="padding:8px;text-align:left;border-bottom:1px solid #e6dfd5">${label}</th><td style="padding:8px;border-bottom:1px solid #e6dfd5">${escapeHtml(value)}</td></tr>`).join("")}
           </table>
-          <p style="margin-bottom:0">Questions? Call the front desk at <a href="tel:${HOTEL_INFO.phoneRaw}">${HOTEL_INFO.phone}</a> or reply to this email.</p>
+          <p style="margin-bottom:0">Questions? Call the front desk at <a href="tel:${HOTEL_INFO.phoneRaw}">${HOTEL_INFO.phone}</a> or email <a href="mailto:${HOTEL_INFO.email}">${HOTEL_INFO.email}</a>.</p>
         </div>
       </body></html>`,
   });
@@ -792,7 +793,7 @@ export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPa
       from: { name: HOTEL_INFO.name, address: mailSetup.senderEmail },
       to: { name: "", address: sanitizeHeader(payload.guestEmail) },
       replyTo: HOTEL_INFO.email,
-      subject: heading + " | Hotel Ambarish",
+      subject: heading + " | " + HOTEL_INFO.displayName,
       attachments: emblem ? [emblem] : [],
       text: [
         HOTEL_INFO.name,
@@ -808,7 +809,7 @@ export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPa
           <div style="max-width:580px;margin:0 auto">
             <table width="100%" role="presentation" style="border-bottom:1px solid #bbb;padding-bottom:12px">
               <tr>${emblem ? '<td width="72" style="vertical-align:middle"><img src="cid:ambarishEmblem" alt="Ambarish" width="56" style="display:block;height:auto"></td>' : ""}
-              <td style="vertical-align:middle"><strong>Hotel Ambarish Grand Residency</strong><br>by Divine View</td></tr>
+              <td style="vertical-align:middle"><strong>${escapeHtml(HOTEL_INFO.displayName)}</strong><br>${escapeHtml(HOTEL_INFO.brandByline)}</td></tr>
             </table>
             <h1 style="font-size:19px;font-weight:600;margin:18px 0 10px">Booking confirmation</h1>
             <p style="margin:0 0 14px">Dear ${escapeHtml(payload.guestName)}, your booking is confirmed.</p>
@@ -871,7 +872,7 @@ export async function sendGuestCancelledBookingEmail(
 
   const emailAttachments = logoAttachment ? [logoAttachment] : [];
 
-  const cancelSubject = `Reservation Cancellation Notice: #${safeConfNo} — Hotel Ambarish Grand Residency`;
+  const cancelSubject = `Reservation Cancellation Notice: #${safeConfNo} — ${HOTEL_INFO.displayName}`;
 
   const cancelledHtml = `
     <!DOCTYPE html>
@@ -893,9 +894,9 @@ export async function sendGuestCancelledBookingEmail(
               <!-- Brand Logo Header -->
               <tr>
                 <td style="padding: 30px 24px 22px; text-align: center; background-color: #FAF8F5; border-bottom: 2px solid #C5A059;">
-                  <img src="cid:hotelLogo" alt="Hotel Ambarish Grand Residency by Divine View" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
+                  <img src="cid:hotelLogo" alt="${escapeHtml(HOTEL_INFO.name)}" width="170" style="display: block; width: 170px; max-width: 85%; height: auto; margin: 0 auto;" />
                   <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 10.5px; letter-spacing: 2.5px; text-transform: uppercase; color: #8C7355; margin-top: 10px; font-weight: 600;">
-                    Paltan Bazaar • Guwahati • Assam
+                    ${escapeHtml([HOTEL_INFO.address.area, HOTEL_INFO.address.city, HOTEL_INFO.address.state].join(" • "))}
                   </div>
                 </td>
               </tr>
@@ -918,7 +919,7 @@ export async function sendGuestCancelledBookingEmail(
                   </p>
 
                   <p style="font-size: 13px; color: #5C554E; line-height: 1.6; margin: 0 0 16px 0;">
-                    We are writing to inform you that your booking request with <strong>Hotel Ambarish Grand Residency</strong> has been cancelled and will not be processed.
+                    We are writing to inform you that your booking request with <strong>${escapeHtml(HOTEL_INFO.displayName)}</strong> has been cancelled and will not be processed.
                   </p>
 
                   <!-- Notice Box -->
@@ -973,7 +974,7 @@ export async function sendGuestCancelledBookingEmail(
                       <tr>
                         <td style="border-radius: 6px; background-color: #1A1715;">
                           <a href="tel:${HOTEL_INFO.phoneRaw}" style="display: inline-block; padding: 9px 18px; font-size: 12px; font-weight: 700; color: #FFFFFF; text-decoration: none;">
-                            📞 Call 088220 41211
+                            📞 Call ${HOTEL_INFO.phone}
                           </a>
                         </td>
                         <td style="width: 10px;"></td>
@@ -996,12 +997,12 @@ export async function sendGuestCancelledBookingEmail(
               <!-- Footer -->
               <tr>
                 <td style="background-color: #FAF8F5; padding: 20px 24px; border-top: 1px solid #E6DFD5; text-align: center;">
-                  <div style="font-size: 12px; font-weight: 600; color: #1A1715;">Hotel Ambarish Grand Residency</div>
+                  <div style="font-size: 12px; font-weight: 600; color: #1A1715;">${escapeHtml(HOTEL_INFO.displayName)}</div>
                   <div style="font-size: 11px; color: #7D756E; margin-top: 3px;">
-                    ${HOTEL_INFO.address.street}, ${HOTEL_INFO.address.area}, ${HOTEL_INFO.address.city}, ${HOTEL_INFO.address.state} - ${HOTEL_INFO.address.pincode}
+                    ${escapeHtml(HOTEL_INFO.address.full)}
                   </div>
                   <div style="font-size: 11px; color: #7D756E; margin-top: 3px;">
-                    Helpline: <strong>${HOTEL_INFO.phone}</strong> | Email: <strong>${HOTEL_INFO.email}</strong>
+                    Helpline: <a href="tel:${HOTEL_INFO.phoneRaw}">${HOTEL_INFO.phone}</a> | Email: <a href="mailto:${HOTEL_INFO.email}">${HOTEL_INFO.email}</a>
                   </div>
                 </td>
               </tr>
@@ -1020,6 +1021,7 @@ export async function sendGuestCancelledBookingEmail(
         from: `"${HOTEL_INFO.name}" <${mailSetup.senderEmail}>`,
         to: cleanGuestEmail,
         cc: serverConfig.mail.recipient,
+        replyTo: HOTEL_INFO.email,
         subject: cancelSubject,
         html: cancelledHtml,
         attachments: emailAttachments,

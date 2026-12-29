@@ -1,5 +1,7 @@
 export interface HotelInfo {
   name: string;
+  displayName: string;
+  brandByline: string;
   tagline: string;
   starRating: number;
   category: string;
@@ -40,15 +42,20 @@ export interface HotelInfo {
 
 export const PAY_AT_HOTEL_REQUEST_NOTICE = "Our front desk will contact you to review your request. Your booking is confirmed only after the hotel approves it.";
 
+const displayName = "Hotel Ambarish Grand Residency";
+const brandByline = "by Divine View";
+
 export const HOTEL_INFO: HotelInfo = {
-  name: "Hotel Ambarish Grand Residency by Divine View",
+  name: `${displayName} ${brandByline}`,
+  displayName,
+  brandByline,
   tagline: "A comfortable Guwahati stay, made simple.",
   starRating: 3,
   category: "3-Star Business & Transit Hotel",
   phone: "088220 41211",
   phoneRaw: "+918822041211",
   altPhone: "+91 98643 41211",
-  email: "reservation.ambarish@gmail.com",
+  email: "reservations@ambarishbydivineview.com",
   socials: {
     instagram: "https://www.instagram.com/ambarishgrandresidency/",
     facebook: "https://www.facebook.com/profile.php?id=61593323074024",

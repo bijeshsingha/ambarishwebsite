@@ -34,7 +34,7 @@ scratch/
 extracted_media/
 new_spec_media/
 *.txt
-!public/llms.txt
+!/src/app/llms.txt/
 
 # vercel
 .vercel
