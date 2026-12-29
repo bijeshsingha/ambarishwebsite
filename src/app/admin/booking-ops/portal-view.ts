@@ -1,5 +1,6 @@
 import { formatCurrencyINR } from "@/lib/formatters";
 import { catalogBookingMode } from "@/lib/catalog-booking-mode";
+import { safeInstamojoLink } from "@/lib/instamojo";
 import { categories, h, htmlResponse } from "@/lib/standalone-booking";
 import type { AllocationDraft, InventoryAllocation, RoomSettingsDraft, WebsiteRoom } from "@/lib/website-room-catalog";
 import { portalStyles } from "./portal-styles";
@@ -30,6 +31,7 @@ type Dashboard = {
   mapDinnerDraft?: string;
   message?: string;
   status: number;
+  advanceEnabled: boolean;
 };
 
 export const roomName = (id: unknown) => categories.find((room) => room.id === id)?.name ?? String(id ?? "");
@@ -86,14 +88,19 @@ function contactDetails(booking: BookingRow) {
   return [booking.guest_phone, booking.guest_email].filter(Boolean).map(h).join("<br>") || "—";
 }
 
-function webReservation(booking: BookingRow) {
-  const financial = readJson<{ totalAmount?: number }>(booking.financial_snapshot_json, {});
+function webReservation(booking: BookingRow, advanceEnabled: boolean, today: string) {
+  const financial = readJson<{ totalAmount?: number; advancePaidPaise?: number }>(booking.financial_snapshot_json, {});
   const bookedRooms = readJson<BookingRow[]>(booking.booked_rooms_json, []);
   const rooms = Array.isArray(bookedRooms) ? bookedRooms.filter(Boolean).map((room) =>
     `${room.quantity || 1} × ${room.roomName || roomName(room.roomTypeId)} (${room.ratePlanCode || "EP"}${room.ratePlanName ? " · " + room.ratePlanName : ""})`).join(", ") : "";
   const payment = String(booking.payment_method ?? "");
   const paymentLabels: Record<string, string> = { INSTAMOJO: "Instamojo", RAZORPAY: "Razorpay", PAY_AT_HOTEL: "Pay at hotel" };
-  const canConfirm = booking.status === "PENDING_CONFIRMATION";
+  const advanceExpiresAt = Number(booking.advance_expires_at);
+  const advanceOpen = booking.advance_status === "OPEN" && advanceExpiresAt > Date.now();
+  const advanceCreating = booking.advance_status === "CREATING" && advanceExpiresAt > Date.now();
+  const advanceUrl = advanceOpen && safeInstamojoLink(String(booking.advance_url));
+  const isPending = booking.status === "PENDING_CONFIRMATION";
+  const canConfirm = isPending && !advanceOpen && !advanceCreating;
   const canCancel = canConfirm || (booking.status === "CONFIRMED" && booking.payment_method !== "INSTAMOJO");
   const actions = canCancel ? `<form class="reservation-actions" method="post">
     <input type="hidden" name="kind" value="web_status">
@@ -101,6 +108,28 @@ function webReservation(booking: BookingRow) {
     ${canConfirm ? `<button class="button" name="next" value="CONFIRMED">${isPreview() ? "Confirm test booking" : "Confirm &amp; email voucher"}</button>` : ""}
     <button class="button button-danger" name="next" value="CANCELLED">Cancel booking</button>
   </form>` : "";
+  const canSendAdvance = advanceEnabled && isPending && payment === "PAY_AT_HOTEL" && Boolean(booking.guest_email) &&
+    String(booking.check_in) >= today && Number(financial.totalAmount) >= 10 && !advanceCreating;
+  const advanceDeadline = advanceOpen ? new Intl.DateTimeFormat("en-IN", {
+    timeStyle: "short", timeZone: "Asia/Kolkata",
+  }).format(advanceExpiresAt) + " IST" : "";
+  const advance = canSendAdvance ? `<form class="reservation-actions advance-actions" method="post">
+    <input type="hidden" name="kind" value="advance">
+    <input type="hidden" name="ref" value="${h(booking.booking_reference)}">
+    ${advanceUrl ? `<p class="advance-note">Awaiting ${h(money(Number(booking.advance_paise) / 100))} until ${h(advanceDeadline)}.</p>
+      <button class="button button-subtle" type="submit">Resend payment link</button>
+      <a class="button button-subtle" href="${h(advanceUrl)}" target="_blank" rel="noopener noreferrer">Open payment link</a>` :
+      `<label class="field"><span>Advance amount (₹)</span>
+        <input name="amount" type="number" inputmode="decimal" min="10" max="${h(financial.totalAmount)}" step="0.01" required>
+      </label><button class="button" type="submit">Email Instamojo link</button>`}
+  </form>` : advanceCreating ? '<p class="advance-note">Creating the Instamojo payment link. Refresh to see its status.</p>' : "";
+  const retryEmail = booking.advance_email_pending && !isPreview() ? `<form class="reservation-actions" method="post">
+    <input type="hidden" name="kind" value="advance_email">
+    <input type="hidden" name="ref" value="${h(booking.booking_reference)}">
+    <button class="button button-subtle" type="submit">Retry advance email</button>
+  </form>` : "";
+  const advancePaid = Number(financial.advancePaidPaise || 0);
+  const balance = Math.max(0, Math.round(Number(financial.totalAmount || 0) * 100) - advancePaid);
 
   return `<article class="panel reservation-card">
     <header class="reservation-header">
@@ -113,9 +142,13 @@ function webReservation(booking: BookingRow) {
       <div><dt>Contact</dt><dd>${contactDetails(booking)}</dd></div>
       <div><dt>Payment</dt><dd>${h(paymentLabels[payment] || payment.replaceAll("_", " ") || "—")}
         ${booking.payment_id ? `<span class="payment-reference">${h(booking.payment_id)}</span>` : ""}</dd></div>
+      ${advancePaid > 0 ? `<div><dt>Advance paid</dt><dd>${h(money(advancePaid / 100))}</dd></div>
+        <div><dt>Balance at check-in</dt><dd>${h(money(balance / 100))}</dd></div>` : ""}
       ${rooms ? `<div class="wide"><dt>Rooms</dt><dd>${h(rooms)}</dd></div>` : ""}
     </dl>
     ${actions}
+    ${advance}
+    ${retryEmail}
   </article>`;
 }
 
@@ -260,7 +293,7 @@ function roomSettings(rooms: WebsiteRoom[], draft: RoomSettingsDraft | undefined
     </div>`;
 }
 
-export function bookingDashboard({ today, tab, inventory, legacyInventory, roomTypes, webReservations, requests, draft, roomDraft, mapDinnerRatePaise, mapDinnerDraft, message, status }: Dashboard) {
+export function bookingDashboard({ today, tab, inventory, legacyInventory, roomTypes, webReservations, requests, draft, roomDraft, mapDinnerRatePaise, mapDinnerDraft, message, status, advanceEnabled }: Dashboard) {
   const error = status >= 400;
   const labels = { inventory: "Website allocations", rooms: "Room settings", reservations: "Reservations" };
   const navigation = `<nav class="portal-nav" aria-label="Booking operations">${Object.entries(labels).map(([value, label]) =>
@@ -268,7 +301,7 @@ export function bookingDashboard({ today, tab, inventory, legacyInventory, roomT
   const inventorySection = `<div class="workspace-grid">${allocationForm(today, roomTypes, draft)}${inventoryTable(inventory)}</div>${legacyAllocations(legacyInventory)}`;
   const reservations = `<section id="reservations" aria-labelledby="reservations-title">
     <header class="section-heading"><h2 id="reservations-title">Website reservations</h2></header>
-    ${webReservations.length ? `<div class="reservation-grid">${webReservations.map(webReservation).join("")}</div>` : '<p class="panel empty-state">No website reservations yet.</p>'}
+    ${webReservations.length ? `<div class="reservation-grid">${webReservations.map((booking) => webReservation(booking, advanceEnabled, today)).join("")}</div>` : '<p class="panel empty-state">No website reservations yet.</p>'}
   </section>
   ${requests.length ? `<section id="requests" class="booking-section" aria-labelledby="requests-title">
     <header class="section-heading"><h2 id="requests-title">Reservation requests</h2></header>

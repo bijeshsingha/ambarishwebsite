@@ -62,6 +62,7 @@ export interface ReservationEmailPayload {
   baseAmount?: number;
   taxAmount?: number;
   totalAmount?: number;
+  advancePaidPaise?: number;
   status?: string;
   adminConfirmToken?: string;
   paymentMethod?: string;
@@ -779,7 +780,13 @@ export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPa
   }
   if (!payload.bookedRooms?.length) details.push(["Rooms", String(payload.rooms)]);
   details.push(["Total", formatCurrencyINR(payload.totalAmount ?? 0, 2)]);
-  details.push(["Payment", paidOnline ? "Paid via " + provider : "Pay at hotel reception"]);
+  if (payload.advancePaidPaise) {
+    const balancePaise = Math.max(0, Math.round((payload.totalAmount ?? 0) * 100) - payload.advancePaidPaise);
+    details.push(["Advance paid via Instamojo", formatCurrencyINR(payload.advancePaidPaise / 100, 2)]);
+    details.push(["Balance due at check-in", formatCurrencyINR(balancePaise / 100, 2)]);
+  } else {
+    details.push(["Payment", paidOnline ? "Paid via " + provider : "Pay at hotel reception"]);
+  }
   if (paidOnline && payload.paymentId) details.push(["Payment reference", payload.paymentId]);
 
   const emblemPath = path.join(process.cwd(), "public", "images", "ambarish-emblem.jpg");
@@ -832,12 +839,45 @@ export async function sendGuestConfirmedVoucherEmail(payload: ReservationEmailPa
   }
 }
 
-export async function sendInstamojoBookingEmails(payload: ReservationEmailPayload, origin: string) {
+export async function sendGuestAdvancePaymentEmail(input: {
+  reference: string; guestName: string; guestEmail: string; checkIn: string; checkOut: string;
+  amountPaise: number; totalPaise: number; expiresAt: number; url: string;
+}) {
+  const mailSetup = getBookingMailTransporter();
+  if (!mailSetup) throw new Error("Booking SMTP is not configured");
+  const amount = formatCurrencyINR(input.amountPaise / 100, 2);
+  const balance = formatCurrencyINR((input.totalPaise - input.amountPaise) / 100, 2);
+  const deadline = new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
+  }).format(input.expiresAt) + " IST";
+  const lines = [
+    `Dear ${input.guestName},`,
+    `The front desk has verified your request ${input.reference} for ${input.checkIn} to ${input.checkOut}.`,
+    `Please pay ${amount} by ${deadline}. The remaining ${balance} is due at check-in.`,
+  ];
+  const closing = "We’ll email your booking voucher once Instamojo verifies your payment.";
+  await mailSetup.transporter.sendMail({
+    from: { name: HOTEL_INFO.name, address: mailSetup.senderEmail },
+    to: { name: "", address: input.guestEmail },
+    replyTo: HOTEL_INFO.email,
+    subject: `Booking advance for ${sanitizeHeader(input.reference)} | ${HOTEL_INFO.displayName}`,
+    text: [...lines, input.url, closing, HOTEL_INFO.name].join("\n\n"),
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+      <body style="font:15px/1.5 Arial,sans-serif;color:#222;padding:20px">
+        <h1 style="font-size:20px">Booking advance</h1>
+        ${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
+        <p><a href="${escapeHtml(input.url)}">Pay ${escapeHtml(amount)} with Instamojo</a></p>
+        <p>${closing}</p><p>${escapeHtml(HOTEL_INFO.name)}</p>
+      </body></html>`,
+  });
+}
+
+export async function sendInstamojoStaffAlert(payload: ReservationEmailPayload, origin: string) {
   const mailSetup = getBookingMailTransporter();
   if (!mailSetup) throw new Error("Booking SMTP is not configured");
   const review = payload.status === "PAYMENT_REVIEW";
   const reference = sanitizeHeader(payload.confirmationNo);
-  const staffAlert = mailSetup.transporter.sendMail({
+  await mailSetup.transporter.sendMail({
     from: { name: HOTEL_INFO.name, address: mailSetup.senderEmail },
     to: { name: "Reservations", address: serverConfig.mail.recipient },
     subject: `${review ? "Instamojo payment needs review" : "New confirmed Instamojo booking"} ${reference}`,
@@ -849,8 +889,12 @@ export async function sendInstamojoBookingEmails(payload: ReservationEmailPayloa
       new URL("/admin/booking-ops?tab=reservations", origin).href,
     ].join("\n\n"),
   });
-  const results = await Promise.allSettled(review ? [staffAlert] : [staffAlert, sendGuestConfirmedVoucherEmail(payload)]);
-  if (results.some((result) => result.status === "rejected")) console.warn("[Booking email] Instamojo booking notification failed:", reference);
+}
+
+export async function sendInstamojoBookingEmails(payload: ReservationEmailPayload, origin: string) {
+  const staffAlert = sendInstamojoStaffAlert(payload, origin);
+  const results = await Promise.allSettled(payload.status === "PAYMENT_REVIEW" ? [staffAlert] : [staffAlert, sendGuestConfirmedVoucherEmail(payload)]);
+  if (results.some((result) => result.status === "rejected")) console.warn("[Booking email] Instamojo booking notification failed:", sanitizeHeader(payload.confirmationNo));
 }
 
 /**

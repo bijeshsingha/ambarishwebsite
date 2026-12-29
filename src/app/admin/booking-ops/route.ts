@@ -6,19 +6,17 @@ import {
   lockInventory,
   setStatus,
 } from "@/lib/standalone-booking-core";
+import { isPostgresConfigured, withNeonTx } from "@/lib/booking-store";
 import {
-  getCategoryNeonAvailability,
-  getStayDatesArray,
-  isPostgresConfigured,
-  roomSlugFromTypeId,
-  withNeonTx,
-} from "@/lib/booking-store";
-import { sendGuestCancelledBookingEmail, sendGuestConfirmedVoucherEmail } from "@/lib/email";
+  assertNoActiveAdvance, assertWebsiteBookingAvailability, openBookingAdvance, retryAdvanceEmail, settleExpiredAdvance,
+} from "@/lib/catalog-advance";
+import { catalogPaymentOrigin } from "@/lib/catalog-payment";
+import { sendGuestAdvancePaymentEmail, sendGuestCancelledBookingEmail, sendGuestConfirmedVoucherEmail } from "@/lib/email";
+import { instamojoEnabled } from "@/lib/instamojo";
 import { calculateNights } from "@/lib/formatters";
-import { CATALOG_INVENTORY_SOURCE } from "@/lib/catalog-booking";
 import { catalogBookingMode } from "@/lib/catalog-booking-mode";
 import {
-  bookedRoomTypeId, getCatalogRoomAvailability, getMapDinnerRate, getRoomAllocations, getWebsiteRooms,
+  getMapDinnerRate, getRoomAllocations, getWebsiteRooms,
   saveMapDinnerRate, saveRoomAllocation, saveRoomSettings,
   type AllocationDraft, type InventoryAllocation, type RoomSettingsDraft,
 } from "@/lib/website-room-catalog";
@@ -26,6 +24,7 @@ import { bookingDashboard, portalMessage, roomName, type PortalTab } from "./por
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
@@ -76,6 +75,7 @@ async function view({ tab = "inventory", message, status = 200, selection, draft
     return await withNeonTx(async (c) => {
       const dashboard = {
         today, tab, message, status, draft, roomDraft, mapDinnerDraft,
+        advanceEnabled: instamojoEnabled(),
         mapDinnerRatePaise: null as number | null,
         roomTypes: [] as Awaited<ReturnType<typeof getWebsiteRooms>>,
         inventory: [] as InventoryAllocation[],
@@ -89,10 +89,19 @@ async function view({ tab = "inventory", message, status = 200, selection, draft
           "SELECT reference,guest_name,phone,room_type,check_in::text,check_out::text,room_count,nightly_rate,status FROM amb_web_requests ORDER BY (status='pending') DESC, created_at DESC LIMIT 100"
         )).rows;
         dashboard.webReservations = (await c.query(`
-          SELECT booking_reference, status, check_in::text, check_out::text, guest_name, guest_email, guest_phone,
-                 payment_method, payment_id, financial_snapshot_json, booked_rooms_json
-          FROM amb_reservations WHERE status NOT IN ('AWAITING_PAYMENT','PAYMENT_FAILED')
-          ORDER BY (status IN ('PENDING_CONFIRMATION','PAYMENT_REVIEW')) DESC, created_at DESC LIMIT 100
+          SELECT r.booking_reference, r.status, r.check_in::text, r.check_out::text, r.guest_name, r.guest_email, r.guest_phone,
+                 r.payment_method, r.payment_id, r.financial_snapshot_json, r.booked_rooms_json,
+                 a.status AS advance_status, a.amount_paise AS advance_paise, a.expires_at AS advance_expires_at,
+                 a.payment_url AS advance_url,
+                 EXISTS (SELECT 1 FROM amb_booking_advances v WHERE v.reservation_id=r.id
+                   AND v.status IN ('CAPTURED','REVIEW') AND v.email_sent_at IS NULL) AS advance_email_pending
+          FROM amb_reservations r
+          LEFT JOIN LATERAL (
+            SELECT status,amount_paise,expires_at,payment_url FROM amb_booking_advances
+            WHERE reservation_id=r.id ORDER BY id DESC LIMIT 1
+          ) a ON true
+          WHERE r.status NOT IN ('AWAITING_PAYMENT','PAYMENT_FAILED')
+          ORDER BY (r.status IN ('PENDING_CONFIRMATION','PAYMENT_REVIEW')) DESC, r.created_at DESC LIMIT 100
         `)).rows;
       } else {
         dashboard.roomTypes = await getWebsiteRooms(c);
@@ -131,7 +140,8 @@ export async function GET(r: Request) {
   return view({
     tab,
     message: saved === "allocation" ? "Room allocation saved." : saved === "room" ? "Room settings saved." :
-      saved === "meal" ? "MAP dinner rate updated." : undefined,
+      saved === "meal" ? "MAP dinner rate updated." : saved === "advance" ? "Advance payment link emailed." :
+      saved === "advance-preview" ? "Test advance link created." : undefined,
     selection: room && day ? { room, day } : undefined,
   });
 }
@@ -148,13 +158,35 @@ export async function POST(r: Request) {
   }
   const val = (k: string) => f.get(k)?.trim() ?? "";
   const kind = val("kind");
+  const reference = val("ref");
   const draft = kind === "room_allocation" ? { room: val("room"), day: val("day"), last: val("last"), capacity: val("capacity") } : undefined;
   const roomDraft = kind === "room_settings" ? { room: val("room"), price: val("price"), extraPax: val("extraPax"), maxGuests: val("maxGuests") } : undefined;
   const mapDinnerDraft = kind === "meal_settings" ? val("mapDinnerRate") : undefined;
   const tab = roomDraft || mapDinnerDraft !== undefined ? "rooms" : draft ? "inventory" : "reservations";
 
   try {
-    if (draft) {
+    if (kind === "advance" || kind === "advance_email") {
+      const origin = catalogPaymentOrigin(r);
+      if (!origin || !/^HAGR-[0-9A-Z]+$/.test(reference) || (kind === "advance" && !instamojoEnabled())) {
+        throw new BookingProblem("Advance payments are unavailable for this request.");
+      }
+      const preview = catalogBookingMode(new URL(r.url).hostname) === "preview";
+      if (kind === "advance_email") {
+        if (!preview) await retryAdvanceEmail(reference, origin);
+        return view({ tab, message: preview ? "Test notification checked." : "Advance notification checked." });
+      }
+      const advance = await openBookingAdvance(reference, val("amount"), origin);
+      if (!preview) {
+        try { await sendGuestAdvancePaymentEmail(advance); }
+        catch {
+          return view({ tab, status: 503, message: "Payment link created. Email could not be sent. Use the link on the reservation or retry sending it." });
+        }
+      }
+      return new Response(null, { status: 303, headers: {
+        Location: "/admin/booking-ops?tab=reservations&saved=" + (preview ? "advance-preview" : "advance"),
+        "Cache-Control": "no-store",
+      } });
+    } else if (draft) {
       await withNeonTx((c) => saveRoomAllocation(c, draft));
     } else if (roomDraft) {
       await withNeonTx((c) => saveRoomSettings(c, roomDraft));
@@ -171,9 +203,10 @@ export async function POST(r: Request) {
       /^HAGR-[0-9A-Z]+$/.test(val("ref")) &&
       ["CONFIRMED", "CANCELLED"].includes(val("next"))
     ) {
-      const ref = val("ref");
+      const ref = reference;
       const nextStatus = val("next");
       const mode = catalogBookingMode(new URL(r.url).hostname);
+      await settleExpiredAdvance(ref, catalogPaymentOrigin(r) ?? new URL(r.url).origin);
       const emailJob = await withNeonTx(async (c) => {
         await lockInventory(c);
         const resRow = (
@@ -191,39 +224,15 @@ export async function POST(r: Request) {
         if (resRow.payment_method === "INSTAMOJO") {
           throw new BookingProblem("Manage paid Instamojo bookings with the hotel’s payment team.");
         }
+        if (resRow.status !== "PENDING_CONFIRMATION" && !(resRow.status === "CONFIRMED" && nextStatus === "CANCELLED")) {
+          throw new BookingProblem("That status change is not available for this reservation.");
+        }
+        await assertNoActiveAdvance(c, resRow.id);
 
         const bookedRooms = JSON.parse(resRow.booked_rooms_json || "[]");
         const financial = JSON.parse(resRow.financial_snapshot_json || "{}");
-        const usesCatalog = bookedRooms.some((item: { inventorySource?: string }) => item.inventorySource === CATALOG_INVENTORY_SOURCE);
-
-        if (nextStatus === "CONFIRMED" && usesCatalog) {
-          if (resRow.status !== "PENDING_CONFIRMATION") throw new BookingProblem("Only pending requests can be confirmed.");
-          const offers = await getCatalogRoomAvailability(c, resRow.check_in, resRow.check_out, resRow.id);
-          const needed = new Map<string, number>();
-          for (const item of bookedRooms) {
-            const id = bookedRoomTypeId(item);
-            const quantity = Number(item.quantity);
-            if (!id || !Number.isSafeInteger(quantity) || quantity < 1) throw new BookingProblem("Review the booked room type before confirming.");
-            needed.set(id, (needed.get(id) ?? 0) + quantity);
-          }
-          for (const [id, quantity] of needed) {
-            const room = offers.find((offer) => offer.id === id);
-            if (!room || room.available < quantity) throw new BookingProblem(`There is no longer enough room allocation to confirm ${ref}.`);
-          }
-        } else if (nextStatus === "CONFIRMED") {
-          const stayDates = getStayDatesArray(resRow.check_in, resRow.check_out);
-          const now = Date.now();
-          const needed = new Map<"deluxe-room" | "executive-room" | "suite-room", number>();
-          for (const itm of bookedRooms) {
-            const slug = roomSlugFromTypeId(itm.roomTypeId || itm.roomSlug);
-            needed.set(slug, (needed.get(slug) || 0) + Number(itm.quantity || 1));
-          }
-          for (const [slug, qty] of needed.entries()) {
-            const avail = await getCategoryNeonAvailability(c, slug, stayDates, now);
-            if (qty > avail.availableCount) {
-              throw new BookingProblem(`Not enough ${roomName(slug)} inventory allocated to confirm ${ref}.`);
-            }
-          }
+        if (nextStatus === "CONFIRMED") {
+          await assertWebsiteBookingAvailability(c, resRow, bookedRooms);
         }
 
         await c.query("UPDATE amb_reservations SET status = $1, updated_at = $2 WHERE id = $3", [

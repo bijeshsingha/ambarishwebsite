@@ -37,6 +37,7 @@ export function getStayDatesArray(checkIn: string, checkOut: string): string[] {
 }
 
 async function initSchema(c: Queryable): Promise<void> {
+  await lockInventory(c);
   await c.query(`
     CREATE TABLE IF NOT EXISTS amb_web_inventory (
       room_type text NOT NULL CHECK (room_type IN ('deluxe-room','executive-room','suite-room')),
@@ -156,6 +157,21 @@ async function initSchema(c: Queryable): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_amb_res_ref ON amb_reservations (booking_reference);
     CREATE INDEX IF NOT EXISTS idx_amb_res_dates ON amb_reservations (status, check_in, check_out);
+
+    CREATE TABLE IF NOT EXISTS amb_booking_advances (
+      id SERIAL PRIMARY KEY,
+      reservation_id TEXT NOT NULL REFERENCES amb_reservations(id),
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      status TEXT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      provider_order_id TEXT UNIQUE,
+      provider_payment_id TEXT UNIQUE,
+      payment_url TEXT,
+      email_sent_at BIGINT,
+      email_claim_until BIGINT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_amb_booking_advances_reservation ON amb_booking_advances (reservation_id, id DESC);
 
     CREATE TABLE IF NOT EXISTS amb_webhook_events (
       id SERIAL PRIMARY KEY,

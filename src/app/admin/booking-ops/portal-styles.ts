@@ -120,6 +120,9 @@ h1 { font-size: clamp(29px, 4vw, 43px); line-height: 1.12; letter-spacing: -.04e
 .reservation-detail .wide { grid-column: 1 / -1; }
 .reservation-detail .payment-reference { display: block; margin-top: 2px; font-weight: 400; }
 .reservation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--line); }
+.advance-actions { align-items: end; }
+.advance-actions .field { flex: 1 1 130px; max-width: 220px; font-size: 13px; font-weight: 650; }
+.advance-note { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
 .message-shell { width: min(510px, 100%); margin: clamp(14px, 10vh, 76px) auto 0; padding: 25px; }
 .message-shell h1 { font-size: clamp(24px, 5vw, 32px); }
 .message-shell p { color: var(--muted); margin-top: 10px; }

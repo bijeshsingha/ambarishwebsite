@@ -59,6 +59,7 @@ export default async function ConfirmationPage({ params }: { params: Promise<{ i
     discountAmount: financial.discountAmount,
     taxAmount: financial.taxAmount,
     totalAmount: financial.totalAmount,
+    advancePaidPaise: financial.advancePaidPaise,
     promoCode: record.promo_code ?? undefined,
     paymentMethod: record.payment_method,
     paymentId: record.payment_id ?? undefined,

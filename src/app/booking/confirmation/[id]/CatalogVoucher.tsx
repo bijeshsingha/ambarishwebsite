@@ -9,6 +9,8 @@ import type { ReservationData } from "@/lib/hotel-os-client";
 
 export default function CatalogVoucher({ reservation }: { reservation: ReservationData }) {
   const reference = reservation.bookingReference;
+  const advancePaid = reservation.advancePaidPaise ?? 0;
+  const balance = Math.max(0, Math.round(reservation.totalAmount * 100) - advancePaid);
   const handlePrint = () => window.print();
 
   return (
@@ -305,7 +307,7 @@ export default function CatalogVoucher({ reservation }: { reservation: Reservati
 
             {/* Grand Total */}
             <div className="pt-1.5 hairline-t flex justify-between items-baseline font-bold text-sm text-[#1C1917]">
-              <span>Total Amount Payable</span>
+              <span>{advancePaid > 0 ? "Booking total" : "Total Amount Payable"}</span>
               <span className="font-serif text-base sm:text-lg text-[#8F6B2A]">
                 {formatCurrencyINR(reservation.totalAmount || 0, 2)}
               </span>
@@ -318,10 +320,13 @@ export default function CatalogVoucher({ reservation }: { reservation: Reservati
                 {reservation.status === "CONFIRMED" ? (
                   <div>
                     <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">
-                      ✓ Confirmed &amp; Guaranteed {reservation.paymentMethod !== "PAY_AT_HOTEL" ? "(Paid Online)" : "(Pay at Hotel)"}
+                      ✓ Confirmed &amp; Guaranteed {advancePaid > 0 ? "(Advance Paid)" :
+                        reservation.paymentMethod !== "PAY_AT_HOTEL" ? "(Paid Online)" : "(Pay at Hotel)"}
                     </span>
                     <span className="block text-[10px] text-emerald-700 mt-0.5">
-                      {reservation.paymentMethod !== "PAY_AT_HOTEL"
+                      {advancePaid > 0
+                        ? `${formatCurrencyINR(advancePaid / 100, 2)} paid via Instamojo · ${formatCurrencyINR(balance / 100, 2)} due at check-in`
+                        : reservation.paymentMethod !== "PAY_AT_HOTEL"
                         ? `Payment settled via ${reservation.paymentMethod === "INSTAMOJO" ? "Instamojo" : "Razorpay"} (Ref: ${reservation.paymentId || "Online"})`
                         : `Pay ${formatCurrencyINR(reservation.totalAmount || 0, 2)} at check-in`}
                     </span>

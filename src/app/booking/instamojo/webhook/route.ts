@@ -1,10 +1,12 @@
 import { after } from "next/server";
+import { deliverAdvanceOutcome, reconcileBookingAdvance } from "@/lib/catalog-advance";
 import { catalogPaymentOrigin, reconcileCatalogPayment } from "@/lib/catalog-payment";
 import { sendInstamojoBookingEmails } from "@/lib/email";
 import { verifyInstamojoWebhook } from "@/lib/instamojo";
 import { boundedForm } from "@/lib/standalone-booking";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   const origin = catalogPaymentOrigin(request);
@@ -16,7 +18,15 @@ export async function POST(request: Request) {
   if (form.get("status") !== "Credit") return new Response(null, { status: 200 });
 
   try {
-    const result = await reconcileCatalogPayment(form.get("payment_request_id") ?? "", form.get("payment_id") ?? "");
+    const requestId = form.get("payment_request_id") ?? "";
+    const paymentId = form.get("payment_id") ?? "";
+    const advance = await reconcileBookingAdvance(requestId, paymentId);
+    if (advance) {
+      if (advance === "PENDING") return new Response(null, { status: 503 });
+      if (process.env.NODE_ENV === "production") await deliverAdvanceOutcome(requestId, origin);
+      return new Response(null, { status: 200 });
+    }
+    const result = await reconcileCatalogPayment(requestId, paymentId);
     if (result && process.env.NODE_ENV === "production") {
       after(() => sendInstamojoBookingEmails(result.email, origin));
     }

@@ -53,6 +53,7 @@ export interface ReservationData {
   baseAmount: number;
   taxAmount: number;
   totalAmount: number;
+  advancePaidPaise?: number;
   paymentMethod: string;
   paymentId?: string;
   createdAt?: string;
